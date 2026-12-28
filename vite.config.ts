@@ -48,7 +48,7 @@ export default defineConfig(() => {
             })
           const files = listFiles(distDir)
             .map((file) => `/${path.relative(distDir, file).split(path.sep).join('/')}`)
-            .filter((file) => file !== '/sw.js' && file !== '/og.png')
+            .filter((file) => file !== '/sw.js' && file !== '/og.jpg')
           const source = fs.readFileSync(swPath, 'utf8')
           fs.writeFileSync(
             swPath,

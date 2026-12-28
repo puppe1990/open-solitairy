@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/og.png" alt="Paciência Clássica — jogo de Paciência (Klondike) para celular" width="100%" />
+  <img src="public/og.jpg" alt="Paciência Clássica — jogo de Paciência (Klondike) para celular" width="100%" />
 </p>
 
 <h1 align="center">Paciência Clássica</h1>
@@ -82,7 +82,7 @@ O hook de `pre-commit` (Husky + lint-staged) roda ESLint/Prettier nos arquivos a
 - `public/manifest.webmanifest` — nome, cores, modo `standalone` e ícones.
 - `public/sw.js` — precache do app shell e assets (lista gerada no build pelo plugin `pwa-precache-manifest` do `vite.config.ts`) e fallback offline nas navegações.
 - `public/favicon.svg` → `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` gerados por `bash scripts/render-icons.sh` (`rsvg-convert`).
-- `public/og.png` (1200×630) — fonte em `scripts/og.html` com screenshot real do app em `scripts/og-phone.png`.
+- `public/og.jpg` (1200×630, ~100 KB) — fonte em `scripts/og.html` com screenshot real do app em `scripts/og-phone.png`; JPEG leve para caber nos limites de WhatsApp/Facebook.
 
 ## Estrutura
 
@@ -93,7 +93,7 @@ src/
   App.tsx      mesa, interação, persistência e atalhos
   main.tsx     entrada + registro do service worker em produção
   index.css    Tailwind, feltro e animações
-public/        manifest, sw.js, ícones, favicon.svg e og.png
+public/        manifest, sw.js, ícones, favicon.svg e og.jpg
 scripts/       render-icons.sh, og.html e og-phone.png
 ```
 
