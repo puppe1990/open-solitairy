@@ -1,15 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  CalendarDays,
-  Check,
-  Clock,
-  Copy,
-  Flame,
-  Play,
-  RotateCcw,
-  Trophy,
-  X,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react'
+import { CalendarDays, Check, Clock, Copy, Flame, Play, RotateCcw, Trophy, X } from 'lucide-react'
 import {
   buildDailyShareText,
   formatCountdownPt,
@@ -20,16 +10,16 @@ import {
   getDayAttempts,
   getMsUntilNextDaily,
   type DailyChallengeInfo,
-} from '../game/daily';
-import type { DailyChallengeStore, DailyRankingSort } from '../game/types';
+} from '../game/daily'
+import type { DailyChallengeStore, DailyRankingSort } from '../game/types'
 
 interface DailyChallengeModalProps {
-  open: boolean;
-  info: DailyChallengeInfo;
-  store: DailyChallengeStore;
-  onStartChallenge: (dateKey?: string) => void;
-  onCopyResult: (text: string) => Promise<boolean>;
-  onClose: () => void;
+  open: boolean
+  info: DailyChallengeInfo
+  store: DailyChallengeStore
+  onStartChallenge: (dateKey?: string) => void
+  onCopyResult: (text: string) => Promise<boolean>
+  onClose: () => void
 }
 
 export function DailyChallengeModal({
@@ -40,64 +30,61 @@ export function DailyChallengeModal({
   onCopyResult,
   onClose,
 }: DailyChallengeModalProps) {
-  const [sortBy, setSortBy] = useState<DailyRankingSort>('time');
-  const [copied, setCopied] = useState(false);
-  const [countdown, setCountdown] = useState(() => formatCountdownPt(getMsUntilNextDaily()));
+  const [sortBy, setSortBy] = useState<DailyRankingSort>('time')
+  const [copied, setCopied] = useState(false)
+  const [countdown, setCountdown] = useState(() => formatCountdownPt(getMsUntilNextDaily()))
 
   useEffect(() => {
-    if (!open) return;
-    setCopied(false);
-    setCountdown(formatCountdownPt(getMsUntilNextDaily()));
+    if (!open) return
+    setCopied(false)
+    setCountdown(formatCountdownPt(getMsUntilNextDaily()))
     const id = window.setInterval(() => {
-      setCountdown(formatCountdownPt(getMsUntilNextDaily()));
-    }, 30_000);
-    return () => window.clearInterval(id);
-  }, [open]);
+      setCountdown(formatCountdownPt(getMsUntilNextDaily()))
+    }, 30_000)
+    return () => window.clearInterval(id)
+  }, [open])
 
   const rankedAttempts = useMemo(
     () => getDayAttempts(store, info.dateKey, sortBy),
-    [store, info.dateKey, sortBy]
-  );
+    [store, info.dateKey, sortBy],
+  )
 
   const bestTimeAttempt = useMemo(
     () => getDayAttempts(store, info.dateKey, 'time')[0] ?? null,
-    [store, info.dateKey]
-  );
+    [store, info.dateKey],
+  )
 
   const bestMovesAttempt = useMemo(
     () => getDayAttempts(store, info.dateKey, 'moves')[0] ?? null,
-    [store, info.dateKey]
-  );
+    [store, info.dateKey],
+  )
 
-  const streak = useMemo(
-    () => getDailyStreak(store, info.dateKey),
-    [store, info.dateKey]
-  );
+  const streak = useMemo(() => getDailyStreak(store, info.dateKey), [store, info.dateKey])
 
   const pastDays = useMemo(
     () => getDailyHistorySummaries(store, 14).filter((d) => d.dateKey !== info.dateKey),
-    [store, info.dateKey]
-  );
+    [store, info.dateKey],
+  )
 
-  if (!open) return null;
+  if (!open) return null
 
-  const hasTodayWin = rankedAttempts.length > 0;
+  const hasTodayWin = rankedAttempts.length > 0
 
   const handleCopy = async () => {
-    const target = sortBy === 'moves' ? bestMovesAttempt : bestTimeAttempt;
-    if (!target) return;
-    const ok = await onCopyResult(buildDailyShareText(info, target));
+    const target = sortBy === 'moves' ? bestMovesAttempt : bestTimeAttempt
+    if (!target) return
+    const ok = await onCopyResult(buildDailyShareText(info, target))
     if (ok) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2400)
     }
-  };
+  }
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/52"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onClose()
       }}
     >
       <div
@@ -198,7 +185,9 @@ export function DailyChallengeModal({
                   aria-selected={sortBy === 'time'}
                   onClick={() => setSortBy('time')}
                   className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                    sortBy === 'time' ? 'bg-amber-400 text-[#181207]' : 'text-white/70 hover:text-white'
+                    sortBy === 'time'
+                      ? 'bg-amber-400 text-[#181207]'
+                      : 'text-white/70 hover:text-white'
                   }`}
                 >
                   Tempo
@@ -209,7 +198,9 @@ export function DailyChallengeModal({
                   aria-selected={sortBy === 'moves'}
                   onClick={() => setSortBy('moves')}
                   className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                    sortBy === 'moves' ? 'bg-amber-400 text-[#181207]' : 'text-white/70 hover:text-white'
+                    sortBy === 'moves'
+                      ? 'bg-amber-400 text-[#181207]'
+                      : 'text-white/70 hover:text-white'
                   }`}
                 >
                   Jogadas
@@ -229,7 +220,7 @@ export function DailyChallengeModal({
             ) : (
               <div className="rounded-2xl bg-white/[0.03] border border-white/10 divide-y divide-white/[0.07] overflow-hidden">
                 {rankedAttempts.slice(0, 10).map((attempt, idx) => {
-                  const isFirst = idx === 0;
+                  const isFirst = idx === 0
                   return (
                     <div
                       key={attempt.id}
@@ -240,9 +231,7 @@ export function DailyChallengeModal({
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={`w-6 h-6 rounded-full text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 ${
-                            isFirst
-                              ? 'bg-amber-400 text-[#181207]'
-                              : 'bg-white/10 text-white/75'
+                            isFirst ? 'bg-amber-400 text-[#181207]' : 'bg-white/10 text-white/75'
                           }`}
                         >
                           {idx + 1}
@@ -255,7 +244,9 @@ export function DailyChallengeModal({
                           </div>
                           <div className="text-[11px] text-white/55 tabular-nums truncate">
                             {attempt.score} pts
-                            {attempt.undoCount === 0 ? ' · Sem desf.' : ` · ${attempt.undoCount} desf.`}
+                            {attempt.undoCount === 0
+                              ? ' · Sem desf.'
+                              : ` · ${attempt.undoCount} desf.`}
                           </div>
                         </div>
                       </div>
@@ -265,13 +256,14 @@ export function DailyChallengeModal({
                         </span>
                       )}
                     </div>
-                  );
+                  )
                 })}
               </div>
             )}
 
             <p className="text-[11px] text-white/45 mt-2 leading-snug">
-              Ranking salvo neste dispositivo. Compartilhe seu resultado para competir com amigos na mesma semente fixa.
+              Ranking salvo neste dispositivo. Compartilhe seu resultado para competir com amigos na
+              mesma semente fixa.
             </p>
           </section>
 
@@ -355,5 +347,5 @@ export function DailyChallengeModal({
         </div>
       </div>
     </div>
-  );
+  )
 }

@@ -1,25 +1,21 @@
-import {
-  clampVolume,
-  isValidHapticIntensity,
-  isValidSoundProfile,
-} from './feedback';
-import { normalizeDailyStore } from './daily';
-import { EMPTY_STATS, normalizeStats } from './stats';
-import { DEFAULT_THEME } from './themes';
-import type { DailyChallengeStore, GameStats, SolitaireState, ThemeConfig } from './types';
+import { clampVolume, isValidHapticIntensity, isValidSoundProfile } from './feedback'
+import { normalizeDailyStore } from './daily'
+import { EMPTY_STATS, normalizeStats } from './stats'
+import { DEFAULT_THEME } from './themes'
+import type { DailyChallengeStore, GameStats, SolitaireState, ThemeConfig } from './types'
 
-const THEME_KEY = 'paciencia_theme_v1';
-const GAME_KEY = 'paciencia_game_v1';
-const STATS_KEY = 'paciencia_stats_v1';
-const DAILY_KEY = 'paciencia_daily_v1';
+const THEME_KEY = 'paciencia_theme_v1'
+const GAME_KEY = 'paciencia_game_v1'
+const STATS_KEY = 'paciencia_stats_v1'
+const DAILY_KEY = 'paciencia_daily_v1'
 
-export const DEFAULT_STATS: GameStats = { ...EMPTY_STATS };
+export const DEFAULT_STATS: GameStats = { ...EMPTY_STATS }
 
 export function loadTheme(): ThemeConfig {
   try {
-    const raw = localStorage.getItem(THEME_KEY);
-    if (!raw) return { ...DEFAULT_THEME };
-    const parsed = JSON.parse(raw) as Partial<ThemeConfig>;
+    const raw = localStorage.getItem(THEME_KEY)
+    if (!raw) return { ...DEFAULT_THEME }
+    const parsed = JSON.parse(raw) as Partial<ThemeConfig>
     return {
       ...DEFAULT_THEME,
       ...parsed,
@@ -33,15 +29,15 @@ export function loadTheme(): ThemeConfig {
       hapticIntensity: isValidHapticIntensity(parsed.hapticIntensity)
         ? parsed.hapticIntensity
         : DEFAULT_THEME.hapticIntensity,
-    };
+    }
   } catch {
-    return { ...DEFAULT_THEME };
+    return { ...DEFAULT_THEME }
   }
 }
 
 export function saveTheme(theme: ThemeConfig): void {
   try {
-    localStorage.setItem(THEME_KEY, JSON.stringify(theme));
+    localStorage.setItem(THEME_KEY, JSON.stringify(theme))
   } catch {
     // Ignore storage quota or private-mode errors
   }
@@ -49,9 +45,9 @@ export function saveTheme(theme: ThemeConfig): void {
 
 export function loadSavedGame(): SolitaireState | null {
   try {
-    const raw = localStorage.getItem(GAME_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SolitaireState;
+    const raw = localStorage.getItem(GAME_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as SolitaireState
     if (
       !parsed ||
       !Array.isArray(parsed.stock) ||
@@ -61,7 +57,7 @@ export function loadSavedGame(): SolitaireState | null {
       !Array.isArray(parsed.tableau) ||
       parsed.tableau.length !== 7
     ) {
-      return null;
+      return null
     }
     return {
       ...parsed,
@@ -69,9 +65,9 @@ export function loadSavedGame(): SolitaireState | null {
       undoCount: typeof parsed.undoCount === 'number' ? parsed.undoCount : 0,
       wasteCycleCount: typeof parsed.wasteCycleCount === 'number' ? parsed.wasteCycleCount : 0,
       elapsedSeconds: typeof parsed.elapsedSeconds === 'number' ? parsed.elapsedSeconds : 0,
-    };
+    }
   } catch {
-    return null;
+    return null
   }
 }
 
@@ -81,12 +77,12 @@ export function saveGame(state: SolitaireState): void {
     const trimmed: SolitaireState = {
       ...state,
       history: state.history.slice(-120),
-    };
-    localStorage.setItem(GAME_KEY, JSON.stringify(trimmed));
+    }
+    localStorage.setItem(GAME_KEY, JSON.stringify(trimmed))
   } catch {
     // Fallback: retry saving without undo history if quota exceeded
     try {
-      localStorage.setItem(GAME_KEY, JSON.stringify({ ...state, history: [] }));
+      localStorage.setItem(GAME_KEY, JSON.stringify({ ...state, history: [] }))
     } catch {
       // Ignore
     }
@@ -95,7 +91,7 @@ export function saveGame(state: SolitaireState): void {
 
 export function clearSavedGame(): void {
   try {
-    localStorage.removeItem(GAME_KEY);
+    localStorage.removeItem(GAME_KEY)
   } catch {
     // Ignore
   }
@@ -103,17 +99,17 @@ export function clearSavedGame(): void {
 
 export function loadStats(): GameStats {
   try {
-    const raw = localStorage.getItem(STATS_KEY);
-    if (!raw) return normalizeStats(null);
-    return normalizeStats(JSON.parse(raw) as Partial<GameStats>);
+    const raw = localStorage.getItem(STATS_KEY)
+    if (!raw) return normalizeStats(null)
+    return normalizeStats(JSON.parse(raw) as Partial<GameStats>)
   } catch {
-    return normalizeStats(null);
+    return normalizeStats(null)
   }
 }
 
 export function saveStats(stats: GameStats): void {
   try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(normalizeStats(stats)));
+    localStorage.setItem(STATS_KEY, JSON.stringify(normalizeStats(stats)))
   } catch {
     // Ignore
   }
@@ -121,7 +117,7 @@ export function saveStats(stats: GameStats): void {
 
 export function clearStats(): void {
   try {
-    localStorage.removeItem(STATS_KEY);
+    localStorage.removeItem(STATS_KEY)
   } catch {
     // Ignore
   }
@@ -129,17 +125,17 @@ export function clearStats(): void {
 
 export function loadDailyStore(): DailyChallengeStore {
   try {
-    const raw = localStorage.getItem(DAILY_KEY);
-    if (!raw) return normalizeDailyStore(null);
-    return normalizeDailyStore(JSON.parse(raw) as Partial<DailyChallengeStore>);
+    const raw = localStorage.getItem(DAILY_KEY)
+    if (!raw) return normalizeDailyStore(null)
+    return normalizeDailyStore(JSON.parse(raw) as Partial<DailyChallengeStore>)
   } catch {
-    return normalizeDailyStore(null);
+    return normalizeDailyStore(null)
   }
 }
 
 export function saveDailyStore(store: DailyChallengeStore): void {
   try {
-    localStorage.setItem(DAILY_KEY, JSON.stringify(normalizeDailyStore(store)));
+    localStorage.setItem(DAILY_KEY, JSON.stringify(normalizeDailyStore(store)))
   } catch {
     // Ignore storage quota or private-mode errors
   }

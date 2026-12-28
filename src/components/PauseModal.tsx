@@ -1,15 +1,15 @@
-import { Home, Play, RefreshCw, RotateCcw } from 'lucide-react';
-import { formatTime } from '../game/rules';
-import { resolveFeltColor } from '../game/themes';
-import type { SolitaireState, ThemeConfig } from '../game/types';
+import { Home, Play, RefreshCw, RotateCcw } from 'lucide-react'
+import { formatTime } from '../game/rules'
+import { resolveFeltColor } from '../game/themes'
+import type { SolitaireState, ThemeConfig } from '../game/types'
 
 interface PauseModalProps {
-  game: SolitaireState;
-  theme: ThemeConfig;
-  onResume: () => void;
-  onRestartDeal: () => void;
-  onNewGame: () => void;
-  onGoTitle: () => void;
+  game: SolitaireState
+  theme: ThemeConfig
+  onResume: () => void
+  onRestartDeal: () => void
+  onNewGame: () => void
+  onGoTitle: () => void
 }
 
 export function PauseModal({
@@ -20,7 +20,7 @@ export function PauseModal({
   onNewGame,
   onGoTitle,
 }: PauseModalProps) {
-  const feltHex = resolveFeltColor(theme);
+  const feltHex = resolveFeltColor(theme)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-5 bg-black/55">
@@ -31,7 +31,8 @@ export function PauseModal({
         className="w-full max-w-[340px] rounded-3xl p-6 border border-white/15 shadow-[0_24px_56px_rgba(0,0,0,0.55)] text-white text-center animate-pop-in"
         style={{
           backgroundColor: feltHex,
-          backgroundImage: 'radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.12), rgba(0,0,0,0.3))',
+          backgroundImage:
+            'radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.12), rgba(0,0,0,0.3))',
         }}
       >
         <h2
@@ -42,7 +43,8 @@ export function PauseModal({
           Jogo Pausado
         </h2>
         <p className="text-xs text-white/70 mb-5 tabular-nums">
-          Tempo {formatTime(game.elapsedSeconds)} · {game.moves} jogada{game.moves === 1 ? '' : 's'} · {game.score} pts
+          Tempo {formatTime(game.elapsedSeconds)} · {game.moves} jogada{game.moves === 1 ? '' : 's'}{' '}
+          · {game.score} pts
         </p>
 
         <div className="flex flex-col gap-2.5">
@@ -81,5 +83,5 @@ export function PauseModal({
         </div>
       </div>
     </div>
-  );
+  )
 }

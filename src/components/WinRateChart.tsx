@@ -1,100 +1,86 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import * as d3 from 'd3';
-import { computeWinRateSeries, formatWinDate } from '../game/stats';
-import type { GameOutcomeRecord, StatsFilter, WinRatePoint } from '../game/types';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import * as d3 from 'd3'
+import { computeWinRateSeries, formatWinDate } from '../game/stats'
+import type { GameOutcomeRecord, StatsFilter, WinRatePoint } from '../game/types'
 
 interface WinRateChartProps {
-  outcomes: GameOutcomeRecord[];
-  filter: StatsFilter;
+  outcomes: GameOutcomeRecord[]
+  filter: StatsFilter
 }
 
-const CHART_HEIGHT = 148;
-const MARGIN = { top: 14, right: 12, bottom: 22, left: 36 };
-const WINDOW_OPTIONS = [10, 20, 30] as const;
+const CHART_HEIGHT = 148
+const MARGIN = { top: 14, right: 12, bottom: 22, left: 36 }
+const WINDOW_OPTIONS = [10, 20, 30] as const
 
 export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const gradId = useId().replace(/:/g, '');
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const gradId = useId().replace(/:/g, '')
 
-  const [width, setWidth] = useState(320);
-  const [windowLimit, setWindowLimit] = useState<number>(30);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [width, setWidth] = useState(320)
+  const [windowLimit, setWindowLimit] = useState<number>(30)
+  const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
   const totalMatching = useMemo(
     () =>
-      filter === 'all'
-        ? outcomes.length
-        : outcomes.filter((o) => o.drawCount === filter).length,
-    [outcomes, filter]
-  );
+      filter === 'all' ? outcomes.length : outcomes.filter((o) => o.drawCount === filter).length,
+    [outcomes, filter],
+  )
 
   const data = useMemo(
     () => computeWinRateSeries(outcomes, filter, windowLimit),
-    [outcomes, filter, windowLimit]
-  );
+    [outcomes, filter, windowLimit],
+  )
 
   // Reset active tooltip cleanly whenever filter or data window changes
   useEffect(() => {
-    setActiveIndex(null);
-  }, [filter, windowLimit, outcomes.length]);
+    setActiveIndex(null)
+  }, [filter, windowLimit, outcomes.length])
 
   // Responsive container measurement
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
+    const el = containerRef.current
+    if (!el) return
 
     const update = () => {
-      const nextWidth = Math.max(220, Math.floor(el.getBoundingClientRect().width));
-      setWidth(nextWidth);
-    };
+      const nextWidth = Math.max(220, Math.floor(el.getBoundingClientRect().width))
+      setWidth(nextWidth)
+    }
 
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
-  const innerWidth = Math.max(10, width - MARGIN.left - MARGIN.right);
-  const innerHeight = Math.max(10, CHART_HEIGHT - MARGIN.top - MARGIN.bottom);
+  const innerWidth = Math.max(10, width - MARGIN.left - MARGIN.right)
+  const innerHeight = Math.max(10, CHART_HEIGHT - MARGIN.top - MARGIN.bottom)
 
   // D3 scales & path generators
   const geometry = useMemo(() => {
-    if (data.length < 2) return null;
+    if (data.length < 2) return null
 
-    const xScale = d3
-      .scaleLinear()
-      .domain([1, data.length])
-      .range([0, innerWidth]);
+    const xScale = d3.scaleLinear().domain([1, data.length]).range([0, innerWidth])
 
-    const yScale = d3
-      .scaleLinear()
-      .domain([0, 100])
-      .range([innerHeight, 0]);
+    const yScale = d3.scaleLinear().domain([0, 100]).range([innerHeight, 0])
 
     const lineGen = d3
       .line<WinRatePoint>()
       .x((d) => xScale(d.index))
       .y((d) => yScale(d.winRatePercent))
-      .curve(d3.curveMonotoneX);
+      .curve(d3.curveMonotoneX)
 
     const areaGen = d3
       .area<WinRatePoint>()
       .x((d) => xScale(d.index))
       .y0(innerHeight)
       .y1((d) => yScale(d.winRatePercent))
-      .curve(d3.curveMonotoneX);
+      .curve(d3.curveMonotoneX)
 
     const xTicks =
       data.length <= 6
         ? data.map((d) => d.index)
-        : Array.from(
-            new Set([
-              1,
-              Math.round((data.length + 1) / 2),
-              data.length,
-            ])
-          );
+        : Array.from(new Set([1, Math.round((data.length + 1) / 2), data.length]))
 
     return {
       xScale,
@@ -102,28 +88,27 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
       linePath: lineGen(data) ?? '',
       areaPath: areaGen(data) ?? '',
       xTicks,
-    };
-  }, [data, innerWidth, innerHeight]);
+    }
+  }, [data, innerWidth, innerHeight])
 
   // Smooth D3 stroke reveal when data updates (honors prefers-reduced-motion)
   useEffect(() => {
-    const svgEl = svgRef.current;
-    if (!svgEl || !geometry) return;
+    const svgEl = svgRef.current
+    if (!svgEl || !geometry) return
 
     const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    const path = d3.select(svgEl).select<SVGPathElement>('.winrate-line-path');
-    const node = path.node();
-    if (!node) return;
+    const path = d3.select(svgEl).select<SVGPathElement>('.winrate-line-path')
+    const node = path.node()
+    if (!node) return
 
     if (reducedMotion || typeof node.getTotalLength !== 'function') {
-      path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null);
-      return;
+      path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null)
+      return
     }
 
-    const totalLength = node.getTotalLength();
+    const totalLength = node.getTotalLength()
     path
       .interrupt()
       .attr('stroke-dasharray', `${totalLength} ${totalLength}`)
@@ -133,25 +118,23 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
       .ease(d3.easeCubicOut)
       .attr('stroke-dashoffset', 0)
       .on('end', () => {
-        path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null);
-      });
-  }, [geometry]);
+        path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null)
+      })
+  }, [geometry])
 
   const activePoint =
-    activeIndex !== null && activeIndex >= 0 && activeIndex < data.length
-      ? data[activeIndex]
-      : null;
+    activeIndex !== null && activeIndex >= 0 && activeIndex < data.length ? data[activeIndex] : null
 
   const handlePointerScrub = (e: React.PointerEvent<SVGRectElement>) => {
-    if (!geometry || data.length < 2) return;
-    const [rawX] = d3.pointer(e, e.currentTarget);
-    const clampedX = Math.max(0, Math.min(innerWidth, rawX));
-    const hoveredValue = geometry.xScale.invert(clampedX);
+    if (!geometry || data.length < 2) return
+    const [rawX] = d3.pointer(e, e.currentTarget)
+    const clampedX = Math.max(0, Math.min(innerWidth, rawX))
+    const hoveredValue = geometry.xScale.invert(clampedX)
 
-    const bisect = d3.bisector<WinRatePoint, number>((d) => d.index).center;
-    const idx = Math.max(0, Math.min(data.length - 1, bisect(data, hoveredValue)));
-    setActiveIndex(idx);
-  };
+    const bisect = d3.bisector<WinRatePoint, number>((d) => d.index).center
+    const idx = Math.max(0, Math.min(data.length - 1, bisect(data, hoveredValue)))
+    setActiveIndex(idx)
+  }
 
   return (
     <section
@@ -195,7 +178,7 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
             aria-label="Quantidade de partidas no gráfico"
           >
             {WINDOW_OPTIONS.map((opt) => {
-              const selected = windowLimit === opt;
+              const selected = windowLimit === opt
               return (
                 <button
                   key={opt}
@@ -208,7 +191,7 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
                 >
                   {opt}
                 </button>
-              );
+              )
             })}
           </div>
         )}
@@ -244,7 +227,7 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
               <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
                 {/* Horizontal gridlines: 0%, 50%, 100% */}
                 {[0, 50, 100].map((tick) => {
-                  const y = geometry.yScale(tick);
+                  const y = geometry.yScale(tick)
                   return (
                     <g key={tick}>
                       <line
@@ -267,13 +250,13 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
                         {tick}%
                       </text>
                     </g>
-                  );
+                  )
                 })}
 
                 {/* X-axis tick labels */}
                 {geometry.xTicks.map((tick) => {
-                  const x = geometry.xScale(tick);
-                  const anchor = tick === 1 ? 'start' : tick === data.length ? 'end' : 'middle';
+                  const x = geometry.xScale(tick)
+                  const anchor = tick === 1 ? 'start' : tick === data.length ? 'end' : 'middle'
                   return (
                     <text
                       key={tick}
@@ -286,7 +269,7 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
                     >
                       #{tick}
                     </text>
-                  );
+                  )
                 })}
 
                 {/* Gradient area under line */}
@@ -318,12 +301,12 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
 
                 {/* Outcome point dots */}
                 {data.map((pt, idx) => {
-                  const cx = geometry.xScale(pt.index);
-                  const cy = geometry.yScale(pt.winRatePercent);
-                  const isActive = idx === activeIndex;
-                  const showAllDots = data.length <= 24;
+                  const cx = geometry.xScale(pt.index)
+                  const cy = geometry.yScale(pt.winRatePercent)
+                  const isActive = idx === activeIndex
+                  const showAllDots = data.length <= 24
                   if (!showAllDots && !isActive && idx !== data.length - 1 && idx !== 0) {
-                    return null;
+                    return null
                   }
                   return (
                     <g key={pt.id}>
@@ -344,7 +327,7 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
                         strokeWidth={isActive ? 1.8 : 1.4}
                       />
                     </g>
-                  );
+                  )
                 })}
 
                 {/* Unified pointer/touch capture overlay */}
@@ -377,5 +360,5 @@ export function WinRateChart({ outcomes, filter }: WinRateChartProps) {
         )}
       </div>
     </section>
-  );
+  )
 }

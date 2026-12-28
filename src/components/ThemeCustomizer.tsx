@@ -1,22 +1,32 @@
-import { Check, Play, Smartphone, Volume2, VolumeX, X } from 'lucide-react';
-import { soundFX } from '../game/audio';
-import { HAPTIC_INTENSITIES, SOUND_PROFILES, triggerHaptic } from '../game/feedback';
-import { BACK_PRESETS, FACE_PRESETS, FELT_PRESETS } from '../game/themes';
-import type { DrawCount, ThemeConfig } from '../game/types';
-import { CardBackArt, PlayingCard } from './PlayingCard';
+import { Check, Play, Smartphone, Volume2, VolumeX, X } from 'lucide-react'
+import { soundFX } from '../game/audio'
+import { HAPTIC_INTENSITIES, SOUND_PROFILES, triggerHaptic } from '../game/feedback'
+import { BACK_PRESETS, FACE_PRESETS, FELT_PRESETS } from '../game/themes'
+import type { DrawCount, ThemeConfig } from '../game/types'
+import { CardBackArt, PlayingCard } from './PlayingCard'
 
 interface ThemeCustomizerProps {
-  open: boolean;
-  theme: ThemeConfig;
-  drawCount: DrawCount;
-  onUpdateTheme: (patch: Partial<ThemeConfig>) => void;
-  onChangeDrawCount: (count: DrawCount) => void;
-  onResetTheme: () => void;
-  onClose: () => void;
+  open: boolean
+  theme: ThemeConfig
+  drawCount: DrawCount
+  onUpdateTheme: (patch: Partial<ThemeConfig>) => void
+  onChangeDrawCount: (count: DrawCount) => void
+  onResetTheme: () => void
+  onClose: () => void
 }
 
-const PREVIEW_CARD_DIAMOND = { id: 'preview-d', suit: 'diamonds' as const, rank: 12 as const, faceUp: true };
-const PREVIEW_CARD_CLUB = { id: 'preview-c', suit: 'clubs' as const, rank: 7 as const, faceUp: true };
+const PREVIEW_CARD_DIAMOND = {
+  id: 'preview-d',
+  suit: 'diamonds' as const,
+  rank: 12 as const,
+  faceUp: true,
+}
+const PREVIEW_CARD_CLUB = {
+  id: 'preview-c',
+  suit: 'clubs' as const,
+  rank: 7 as const,
+  faceUp: true,
+}
 
 export function ThemeCustomizer({
   open,
@@ -27,13 +37,13 @@ export function ThemeCustomizer({
   onResetTheme,
   onClose,
 }: ThemeCustomizerProps) {
-  if (!open) return null;
+  if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onClose()
       }}
     >
       <div
@@ -57,9 +67,7 @@ export function ThemeCustomizer({
             >
               Personalizar Tema
             </h2>
-            <p className="text-xs text-white/60">
-              As alterações aparecem na hora na mesa
-            </p>
+            <p className="text-xs text-white/60">As alterações aparecem na hora na mesa</p>
           </div>
           <button
             type="button"
@@ -95,7 +103,7 @@ export function ThemeCustomizer({
             </div>
             <div className="grid grid-cols-5 gap-2">
               {FELT_PRESETS.map((preset) => {
-                const active = theme.feltPreset === preset.id;
+                const active = theme.feltPreset === preset.id
                 return (
                   <button
                     key={preset.id}
@@ -117,7 +125,7 @@ export function ThemeCustomizer({
                       {preset.name.split(' ')[0]}
                     </span>
                   </button>
-                );
+                )
               })}
             </div>
           </section>
@@ -144,7 +152,7 @@ export function ThemeCustomizer({
             </div>
             <div className="grid grid-cols-5 gap-2">
               {BACK_PRESETS.map((preset) => {
-                const active = theme.backPreset === preset.id;
+                const active = theme.backPreset === preset.id
                 return (
                   <button
                     key={preset.id}
@@ -165,7 +173,7 @@ export function ThemeCustomizer({
                       {preset.name.split(' ')[0]}
                     </span>
                   </button>
-                );
+                )
               })}
             </div>
           </section>
@@ -175,7 +183,7 @@ export function ThemeCustomizer({
             <h3 className="text-sm font-semibold text-white/95 mb-2.5">Estilo da Carta</h3>
             <div className="grid grid-cols-4 gap-2">
               {FACE_PRESETS.map((preset) => {
-                const active = theme.facePreset === preset.id;
+                const active = theme.facePreset === preset.id
                 return (
                   <button
                     key={preset.id}
@@ -209,7 +217,7 @@ export function ThemeCustomizer({
                       {preset.id === 'vintage-cream' ? 'Creme' : preset.name}
                     </span>
                   </button>
-                );
+                )
               })}
             </div>
           </section>
@@ -222,11 +230,11 @@ export function ThemeCustomizer({
             <button
               type="button"
               onClick={() => {
-                const nextEnabled = !theme.soundEnabled;
-                onUpdateTheme({ soundEnabled: nextEnabled });
+                const nextEnabled = !theme.soundEnabled
+                onUpdateTheme({ soundEnabled: nextEnabled })
                 if (nextEnabled) {
-                  soundFX.configure(true, theme.soundProfile, theme.soundVolume);
-                  soundFX.playPreview(theme.soundProfile);
+                  soundFX.configure(true, theme.soundProfile, theme.soundVolume)
+                  soundFX.playPreview(theme.soundProfile)
                 }
               }}
               aria-pressed={theme.soundEnabled}
@@ -258,8 +266,8 @@ export function ThemeCustomizer({
                     <button
                       type="button"
                       onClick={() => {
-                        soundFX.configure(true, theme.soundProfile, theme.soundVolume);
-                        soundFX.playPreview(theme.soundProfile);
+                        soundFX.configure(true, theme.soundProfile, theme.soundVolume)
+                        soundFX.playPreview(theme.soundProfile)
                       }}
                       aria-label="Testar efeito sonoro atual"
                       className="min-h-[30px] px-2.5 rounded-md bg-white/10 hover:bg-white/18 text-[11px] font-semibold text-amber-200 flex items-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-amber-300"
@@ -270,7 +278,7 @@ export function ThemeCustomizer({
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
                     {SOUND_PROFILES.map((profile) => {
-                      const active = theme.soundProfile === profile.id;
+                      const active = theme.soundProfile === profile.id
                       return (
                         <button
                           key={profile.id}
@@ -278,9 +286,9 @@ export function ThemeCustomizer({
                           aria-pressed={active}
                           aria-label={`Som ${profile.name}`}
                           onClick={() => {
-                            onUpdateTheme({ soundProfile: profile.id });
-                            soundFX.configure(true, profile.id, theme.soundVolume);
-                            soundFX.playPreview(profile.id);
+                            onUpdateTheme({ soundProfile: profile.id })
+                            soundFX.configure(true, profile.id, theme.soundVolume)
+                            soundFX.playPreview(profile.id)
                           }}
                           className={`min-h-[38px] rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-300 ${
                             active
@@ -290,7 +298,7 @@ export function ThemeCustomizer({
                         >
                           {profile.name}
                         </button>
-                      );
+                      )
                     })}
                   </div>
                 </div>
@@ -313,13 +321,13 @@ export function ThemeCustomizer({
                     step={5}
                     value={Math.round(theme.soundVolume * 100)}
                     onChange={(e) => {
-                      const nextVol = Number(e.target.value) / 100;
-                      onUpdateTheme({ soundVolume: nextVol });
-                      soundFX.configure(true, theme.soundProfile, nextVol);
+                      const nextVol = Number(e.target.value) / 100
+                      onUpdateTheme({ soundVolume: nextVol })
+                      soundFX.configure(true, theme.soundProfile, nextVol)
                     }}
                     onPointerUp={() => {
                       if (theme.soundVolume > 0) {
-                        soundFX.playMove();
+                        soundFX.playMove()
                       }
                     }}
                     aria-label="Volume dos efeitos sonoros"
@@ -333,10 +341,10 @@ export function ThemeCustomizer({
             <button
               type="button"
               onClick={() => {
-                const nextHaptics = !theme.hapticsEnabled;
-                onUpdateTheme({ hapticsEnabled: nextHaptics });
+                const nextHaptics = !theme.hapticsEnabled
+                onUpdateTheme({ hapticsEnabled: nextHaptics })
                 if (nextHaptics) {
-                  triggerHaptic('preview', true, theme.hapticIntensity);
+                  triggerHaptic('preview', true, theme.hapticIntensity)
                 }
               }}
               aria-pressed={theme.hapticsEnabled}
@@ -369,7 +377,7 @@ export function ThemeCustomizer({
                 <span className="text-xs font-medium text-white/75">Intensidade</span>
                 <div className="grid grid-cols-3 gap-1 p-1 bg-white/8 rounded-lg border border-white/10">
                   {HAPTIC_INTENSITIES.map((item) => {
-                    const active = theme.hapticIntensity === item.id;
+                    const active = theme.hapticIntensity === item.id
                     return (
                       <button
                         key={item.id}
@@ -377,18 +385,16 @@ export function ThemeCustomizer({
                         aria-pressed={active}
                         aria-label={`Intensidade da vibração ${item.name}`}
                         onClick={() => {
-                          onUpdateTheme({ hapticIntensity: item.id });
-                          triggerHaptic('preview', true, item.id);
+                          onUpdateTheme({ hapticIntensity: item.id })
+                          triggerHaptic('preview', true, item.id)
                         }}
                         className={`min-h-[34px] px-2.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                          active
-                            ? 'bg-amber-400 text-[#181207]'
-                            : 'text-white/75 hover:text-white'
+                          active ? 'bg-amber-400 text-[#181207]' : 'text-white/75 hover:text-white'
                         }`}
                       >
                         {item.name}
                       </button>
-                    );
+                    )
                   })}
                 </div>
               </div>
@@ -407,7 +413,9 @@ export function ThemeCustomizer({
                   type="button"
                   onClick={() => onChangeDrawCount(1)}
                   className={`min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
-                    drawCount === 1 ? 'bg-amber-400 text-[#181207]' : 'text-white/75 hover:text-white'
+                    drawCount === 1
+                      ? 'bg-amber-400 text-[#181207]'
+                      : 'text-white/75 hover:text-white'
                   }`}
                 >
                   1 carta
@@ -416,7 +424,9 @@ export function ThemeCustomizer({
                   type="button"
                   onClick={() => onChangeDrawCount(3)}
                   className={`min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
-                    drawCount === 3 ? 'bg-amber-400 text-[#181207]' : 'text-white/75 hover:text-white'
+                    drawCount === 3
+                      ? 'bg-amber-400 text-[#181207]'
+                      : 'text-white/75 hover:text-white'
                   }`}
                 >
                   3 cartas
@@ -433,7 +443,9 @@ export function ThemeCustomizer({
             >
               <div>
                 <span className="text-sm text-white/85 block">Índice grande</span>
-                <span className="text-[11px] text-white/55 block">Números e naipes maiores nas cartas</span>
+                <span className="text-[11px] text-white/55 block">
+                  Números e naipes maiores nas cartas
+                </span>
               </div>
               <span
                 className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
@@ -453,11 +465,15 @@ export function ThemeCustomizer({
             >
               <div>
                 <span className="text-sm text-white/85 block">Dica estratégica</span>
-                <span className="text-[11px] text-white/55 block">Destaca sequências para fundações e ordem na mesa</span>
+                <span className="text-[11px] text-white/55 block">
+                  Destaca sequências para fundações e ordem na mesa
+                </span>
               </div>
               <span
                 className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                  theme.strategyHintsEnabled ? 'bg-amber-400 justify-end' : 'bg-white/20 justify-start'
+                  theme.strategyHintsEnabled
+                    ? 'bg-amber-400 justify-end'
+                    : 'bg-white/20 justify-start'
                 }`}
               >
                 <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -473,7 +489,9 @@ export function ThemeCustomizer({
             >
               <div>
                 <span className="text-sm text-white/85 block">Modo canhoto</span>
-                <span className="text-[11px] text-white/55 block">Coloca o monte do lado direito</span>
+                <span className="text-[11px] text-white/55 block">
+                  Coloca o monte do lado direito
+                </span>
               </div>
               <span
                 className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
@@ -493,11 +511,15 @@ export function ThemeCustomizer({
             >
               <div>
                 <span className="text-sm text-white/85 block">Completar automaticamente</span>
-                <span className="text-[11px] text-white/55 block">Oferece finalizar quando todas as cartas abrirem</span>
+                <span className="text-[11px] text-white/55 block">
+                  Oferece finalizar quando todas as cartas abrirem
+                </span>
               </div>
               <span
                 className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                  theme.autoCompleteEnabled ? 'bg-amber-400 justify-end' : 'bg-white/20 justify-start'
+                  theme.autoCompleteEnabled
+                    ? 'bg-amber-400 justify-end'
+                    : 'bg-white/20 justify-start'
                 }`}
               >
                 <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -525,5 +547,5 @@ export function ThemeCustomizer({
         </div>
       </div>
     </div>
-  );
+  )
 }
