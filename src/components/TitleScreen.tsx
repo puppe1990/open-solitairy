@@ -1,21 +1,21 @@
-import { CalendarDays, Flame, Play, Palette, RotateCcw } from 'lucide-react';
-import { formatTimePadded, type DailyChallengeInfo } from '../game/daily';
-import { getTableInk, resolveFeltColor } from '../game/themes';
-import type { DrawCount, GameStats, SolitaireState, ThemeConfig } from '../game/types';
+import { CalendarDays, Flame, Play, Palette, RotateCcw } from 'lucide-react'
+import { formatTimePadded, type DailyChallengeInfo } from '../game/daily'
+import { getTableInk, resolveFeltColor } from '../game/themes'
+import type { DrawCount, GameStats, SolitaireState, ThemeConfig } from '../game/types'
 
 interface TitleScreenProps {
-  theme: ThemeConfig;
-  drawCount: DrawCount;
-  onDrawCountChange: (count: DrawCount) => void;
-  savedGame: SolitaireState | null;
-  stats: GameStats;
-  dailyInfo: DailyChallengeInfo;
-  dailyBestTimeSeconds: number | null;
-  dailyStreak: number;
-  onStartNew: () => void;
-  onContinue: () => void;
-  onOpenDaily: () => void;
-  onOpenThemes: () => void;
+  theme: ThemeConfig
+  drawCount: DrawCount
+  onDrawCountChange: (count: DrawCount) => void
+  savedGame: SolitaireState | null
+  stats: GameStats
+  dailyInfo: DailyChallengeInfo
+  dailyBestTimeSeconds: number | null
+  dailyStreak: number
+  onStartNew: () => void
+  onContinue: () => void
+  onOpenDaily: () => void
+  onOpenThemes: () => void
 }
 
 export function TitleScreen({
@@ -32,10 +32,10 @@ export function TitleScreen({
   onOpenDaily,
   onOpenThemes,
 }: TitleScreenProps) {
-  const feltHex = resolveFeltColor(theme);
-  const ink = getTableInk(feltHex);
-  const hasSavedProgress = Boolean(savedGame && !savedGame.won && savedGame.moves > 0);
-  const completedToday = dailyBestTimeSeconds !== null;
+  const feltHex = resolveFeltColor(theme)
+  const ink = getTableInk(feltHex)
+  const hasSavedProgress = Boolean(savedGame && !savedGame.won && savedGame.moves > 0)
+  const completedToday = dailyBestTimeSeconds !== null
 
   return (
     <div
@@ -54,17 +54,63 @@ export function TitleScreen({
         }}
       >
         {/* Custom inline SVG card fan crest */}
-        <svg viewBox="0 0 120 72" className="w-28 h-[64px] mb-2.5 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]" aria-hidden="true">
+        <svg
+          viewBox="0 0 120 72"
+          className="w-28 h-[64px] mb-2.5 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]"
+          aria-hidden="true"
+        >
           <g transform="rotate(-14 48 52)">
-            <rect x="28" y="10" width="36" height="50" rx="5" fill="#F8F3E6" stroke="#D1C7B2" strokeWidth="1.5" />
-            <path d="M46 25c-2.5 3.6-7.5 6.4-7.5 10.2 0 2.2 1.7 3.9 3.7 3.9 1.3 0 2.3-.6 2.9-1.5l-.5 3.8h2.8l-.5-3.8c.6.9 1.6 1.5 2.9 1.5 2 0 3.7-1.7 3.7-3.9 0-3.8-5-6.6-7.5-10.2z" fill="#1E293B" />
+            <rect
+              x="28"
+              y="10"
+              width="36"
+              height="50"
+              rx="5"
+              fill="#F8F3E6"
+              stroke="#D1C7B2"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M46 25c-2.5 3.6-7.5 6.4-7.5 10.2 0 2.2 1.7 3.9 3.7 3.9 1.3 0 2.3-.6 2.9-1.5l-.5 3.8h2.8l-.5-3.8c.6.9 1.6 1.5 2.9 1.5 2 0 3.7-1.7 3.7-3.9 0-3.8-5-6.6-7.5-10.2z"
+              fill="#1E293B"
+            />
           </g>
           <g transform="rotate(14 72 52)">
-            <rect x="56" y="10" width="36" height="50" rx="5" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.5" />
-            <path d="M74 41.5l-1.2-1.1C68.6 36.6 66 34.2 66 31.3c0-2.4 1.9-4.3 4.3-4.3 1.4 0 2.7.6 3.7 1.7 1-1.1 2.3-1.7 3.7-1.7 2.4 0 4.3 1.9 4.3 4.3 0 2.9-2.6 5.3-6.8 9.1l-1.2 1.1z" fill="#C81E1E" />
+            <rect
+              x="56"
+              y="10"
+              width="36"
+              height="50"
+              rx="5"
+              fill="#FFFFFF"
+              stroke="#E2E8F0"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M74 41.5l-1.2-1.1C68.6 36.6 66 34.2 66 31.3c0-2.4 1.9-4.3 4.3-4.3 1.4 0 2.7.6 3.7 1.7 1-1.1 2.3-1.7 3.7-1.7 2.4 0 4.3 1.9 4.3 4.3 0 2.9-2.6 5.3-6.8 9.1l-1.2 1.1z"
+              fill="#C81E1E"
+            />
           </g>
-          <rect x="42" y="8" width="36" height="52" rx="5" fill="#FFFFFF" stroke="#F5C76B" strokeWidth="1.8" />
-          <text x="48" y="21" fontSize="11" fontWeight="800" fill="#111827" fontFamily="Plus Jakarta Sans, sans-serif">A</text>
+          <rect
+            x="42"
+            y="8"
+            width="36"
+            height="52"
+            rx="5"
+            fill="#FFFFFF"
+            stroke="#F5C76B"
+            strokeWidth="1.8"
+          />
+          <text
+            x="48"
+            y="21"
+            fontSize="11"
+            fontWeight="800"
+            fill="#111827"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+          >
+            A
+          </text>
           <path d="M60 25l-7 9.5 7 9.5 7-9.5L60 25z" fill="#C81E1E" />
         </svg>
 
@@ -79,10 +125,7 @@ export function TitleScreen({
           Paciência Clássica
         </h1>
 
-        <p
-          className="text-[13px] mb-5 tabular-nums"
-          style={{ color: ink.muted }}
-        >
+        <p className="text-[13px] mb-5 tabular-nums" style={{ color: ink.muted }}>
           {stats.gamesPlayed > 0
             ? `${stats.gamesWon} vitória${stats.gamesWon === 1 ? '' : 's'} · ${Math.round((stats.gamesWon / stats.gamesPlayed) * 100)}% taxa · Recorde ${stats.bestScore}`
             : 'Klondike tradicional · Desfazer ilimitado'}
@@ -201,5 +244,5 @@ export function TitleScreen({
         </p>
       </div>
     </div>
-  );
+  )
 }

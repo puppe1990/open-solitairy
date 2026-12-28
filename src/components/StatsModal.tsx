@@ -1,38 +1,45 @@
-import { useMemo, useState } from 'react';
-import { CalendarDays, RotateCcw, Trash2, Trophy, X } from 'lucide-react';
-import { formatTime } from '../game/rules';
-import { computeStatsSummary, formatWinDate } from '../game/stats';
-import type { DrawCount, GameStats, StatsFilter } from '../game/types';
-import { WinRateChart } from './WinRateChart';
+import { useMemo, useState } from 'react'
+import { CalendarDays, RotateCcw, Trash2, Trophy, X } from 'lucide-react'
+import { formatTime } from '../game/rules'
+import { computeStatsSummary, formatWinDate } from '../game/stats'
+import type { DrawCount, GameStats, StatsFilter } from '../game/types'
+import { WinRateChart } from './WinRateChart'
 
 interface StatsModalProps {
-  open: boolean;
-  stats: GameStats;
-  onReplayGame: (seed: number, drawCount: DrawCount) => void;
-  onOpenDaily: () => void;
-  onRequestReset: () => void;
-  onClose: () => void;
+  open: boolean
+  stats: GameStats
+  onReplayGame: (seed: number, drawCount: DrawCount) => void
+  onOpenDaily: () => void
+  onRequestReset: () => void
+  onClose: () => void
 }
 
 const FILTER_OPTIONS: { id: StatsFilter; label: string }[] = [
   { id: 'all', label: 'Todas' },
   { id: 1, label: 'Comprar 1' },
   { id: 3, label: 'Comprar 3' },
-];
+]
 
-export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestReset, onClose }: StatsModalProps) {
-  const [filter, setFilter] = useState<StatsFilter>('all');
+export function StatsModal({
+  open,
+  stats,
+  onReplayGame,
+  onOpenDaily,
+  onRequestReset,
+  onClose,
+}: StatsModalProps) {
+  const [filter, setFilter] = useState<StatsFilter>('all')
 
-  const summary = useMemo(() => computeStatsSummary(stats, filter), [stats, filter]);
-  const hasAnyStats = stats.gamesPlayed > 0 || stats.wonHistory.length > 0;
+  const summary = useMemo(() => computeStatsSummary(stats, filter), [stats, filter])
+  const hasAnyStats = stats.gamesPlayed > 0 || stats.wonHistory.length > 0
 
-  if (!open) return null;
+  if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onClose()
       }}
     >
       <div
@@ -56,9 +63,7 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
             >
               Estatísticas
             </h2>
-            <p className="text-xs text-white/60">
-              Desempenho geral e histórico de vitórias
-            </p>
+            <p className="text-xs text-white/60">Desempenho geral e histórico de vitórias</p>
           </div>
           <button
             type="button"
@@ -78,7 +83,7 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
             aria-label="Filtrar estatísticas por modo de compra"
           >
             {FILTER_OPTIONS.map((opt) => {
-              const active = filter === opt.id;
+              const active = filter === opt.id
               return (
                 <button
                   key={String(opt.id)}
@@ -87,12 +92,14 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
                   aria-selected={active}
                   onClick={() => setFilter(opt.id)}
                   className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                    active ? 'bg-amber-400 text-[#181207] shadow-sm' : 'text-white/75 hover:text-white'
+                    active
+                      ? 'bg-amber-400 text-[#181207] shadow-sm'
+                      : 'text-white/75 hover:text-white'
                   }`}
                 >
                   {opt.label}
                 </button>
-              );
+              )
             })}
           </div>
         </div>
@@ -102,8 +109,8 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
           <button
             type="button"
             onClick={() => {
-              onClose();
-              onOpenDaily();
+              onClose()
+              onOpenDaily()
             }}
             className="w-full min-h-[44px] px-3.5 rounded-xl bg-amber-400/[0.09] hover:bg-amber-400/[0.15] border border-amber-300/24 flex items-center justify-between text-left transition-colors focus-visible:outline-2 focus-visible:outline-amber-300"
           >
@@ -129,8 +136,12 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
                 </span>
               </div>
               <div className="text-right text-xs text-white/70 tabular-nums leading-relaxed">
-                <div>{summary.gamesWon} vitória{summary.gamesWon === 1 ? '' : 's'}</div>
-                <div>{summary.losses} não concluída{summary.losses === 1 ? '' : 's'}</div>
+                <div>
+                  {summary.gamesWon} vitória{summary.gamesWon === 1 ? '' : 's'}
+                </div>
+                <div>
+                  {summary.losses} não concluída{summary.losses === 1 ? '' : 's'}
+                </div>
               </div>
             </div>
 
@@ -150,7 +161,8 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-white/55 tabular-nums">
               <span>
-                {summary.gamesPlayed} partida{summary.gamesPlayed === 1 ? '' : 's'} jogada{summary.gamesPlayed === 1 ? '' : 's'}
+                {summary.gamesPlayed} partida{summary.gamesPlayed === 1 ? '' : 's'} jogada
+                {summary.gamesPlayed === 1 ? '' : 's'}
                 {' · '}
                 {filter === 'all' ? 'Sequência atual' : 'Sequência geral'} {summary.currentStreak}
                 {' · '}Melhor {summary.bestStreak}
@@ -158,7 +170,9 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
               <span className="text-emerald-300/90 font-medium whitespace-nowrap">
                 Melhor sem desfazer:{' '}
                 <strong className="text-emerald-200 font-semibold">
-                  {summary.bestNoUndoTimeSeconds !== null ? formatTime(summary.bestNoUndoTimeSeconds) : '—'}
+                  {summary.bestNoUndoTimeSeconds !== null
+                    ? formatTime(summary.bestNoUndoTimeSeconds)
+                    : '—'}
                 </strong>
               </span>
             </div>
@@ -167,23 +181,33 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
           {/* Compact stats grid */}
           <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-xl bg-white/[0.04] border border-white/8 p-3 flex flex-col justify-between">
-              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">Recorde</span>
-              <span className="text-lg font-bold tabular-nums leading-none">{summary.bestScore}</span>
+              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">
+                Recorde
+              </span>
+              <span className="text-lg font-bold tabular-nums leading-none">
+                {summary.bestScore}
+              </span>
             </div>
             <div className="rounded-xl bg-white/[0.04] border border-white/8 p-3 flex flex-col justify-between">
-              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">Média pts</span>
+              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">
+                Média pts
+              </span>
               <span className="text-lg font-bold tabular-nums leading-none">
                 {summary.averageScore !== null ? summary.averageScore : '—'}
               </span>
             </div>
             <div className="rounded-xl bg-white/[0.04] border border-white/8 p-3 flex flex-col justify-between">
-              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">Melhor tempo</span>
+              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">
+                Melhor tempo
+              </span>
               <span className="text-lg font-bold tabular-nums leading-none">
                 {summary.bestTimeSeconds !== null ? formatTime(summary.bestTimeSeconds) : '—'}
               </span>
             </div>
             <div className="rounded-xl bg-white/[0.04] border border-white/8 p-3 flex flex-col justify-between">
-              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">Tempo médio</span>
+              <span className="text-[11px] text-white/55 block mb-1 whitespace-nowrap">
+                Tempo médio
+              </span>
               <span className="text-lg font-bold tabular-nums leading-none">
                 {summary.averageTimeSeconds !== null ? formatTime(summary.averageTimeSeconds) : '—'}
               </span>
@@ -196,9 +220,7 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
           {/* Won games history */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-white/95">
-                Histórico de partidas ganhas
-              </h3>
+              <h3 className="text-sm font-semibold text-white/95">Histórico de partidas ganhas</h3>
               <span className="text-xs text-white/55 tabular-nums">
                 {summary.history.length} registro{summary.history.length === 1 ? '' : 's'}
               </span>
@@ -284,5 +306,5 @@ export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestRe
         </div>
       </div>
     </div>
-  );
+  )
 }

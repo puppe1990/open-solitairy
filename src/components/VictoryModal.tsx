@@ -1,37 +1,37 @@
-import { useState } from 'react';
-import { BarChart3, CalendarDays, Check, Copy, Palette, Play, Trophy } from 'lucide-react';
-import { formatDailyShortPt } from '../game/daily';
-import { formatTime } from '../game/rules';
-import { computeStatsSummary } from '../game/stats';
-import { resolveFeltColor } from '../game/themes';
-import type { GameStats, ThemeConfig } from '../game/types';
+import { useState } from 'react'
+import { BarChart3, CalendarDays, Check, Copy, Palette, Play, Trophy } from 'lucide-react'
+import { formatDailyShortPt } from '../game/daily'
+import { formatTime } from '../game/rules'
+import { computeStatsSummary } from '../game/stats'
+import { resolveFeltColor } from '../game/themes'
+import type { GameStats, ThemeConfig } from '../game/types'
 
 export interface DailyVictoryMeta {
-  dateKey: string;
-  code: string;
-  isNewBestTime: boolean;
-  isNewBestMoves: boolean;
-  streak: number;
-  shareText: string;
+  dateKey: string
+  code: string
+  isNewBestTime: boolean
+  isNewBestMoves: boolean
+  streak: number
+  shareText: string
 }
 
 interface VictorySnapshot {
-  score: number;
-  moves: number;
-  elapsedSeconds: number;
-  undoCount: number;
-  dailyMeta?: DailyVictoryMeta;
+  score: number
+  moves: number
+  elapsedSeconds: number
+  undoCount: number
+  dailyMeta?: DailyVictoryMeta
 }
 
 interface VictoryModalProps {
-  snapshot: VictorySnapshot;
-  stats: GameStats;
-  theme: ThemeConfig;
-  onPlayAgain: () => void;
-  onOpenStats: () => void;
-  onOpenDaily: () => void;
-  onCopyResult: (text: string) => Promise<boolean>;
-  onOpenThemes: () => void;
+  snapshot: VictorySnapshot
+  stats: GameStats
+  theme: ThemeConfig
+  onPlayAgain: () => void
+  onOpenStats: () => void
+  onOpenDaily: () => void
+  onCopyResult: (text: string) => Promise<boolean>
+  onOpenThemes: () => void
 }
 
 export function VictoryModal({
@@ -44,19 +44,19 @@ export function VictoryModal({
   onCopyResult,
   onOpenThemes,
 }: VictoryModalProps) {
-  const [copied, setCopied] = useState(false);
-  const feltHex = resolveFeltColor(theme);
-  const summary = computeStatsSummary(stats, 'all');
-  const daily = snapshot.dailyMeta;
+  const [copied, setCopied] = useState(false)
+  const feltHex = resolveFeltColor(theme)
+  const summary = computeStatsSummary(stats, 'all')
+  const daily = snapshot.dailyMeta
 
   const handleCopy = async () => {
-    if (!daily) return;
-    const ok = await onCopyResult(daily.shareText);
+    if (!daily) return
+    const ok = await onCopyResult(daily.shareText)
     if (ok) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2400)
     }
-  };
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-5 bg-black/30">
@@ -92,7 +92,9 @@ export function VictoryModal({
         <div className="grid grid-cols-3 gap-2 mb-4">
           <div className="rounded-xl bg-black/22 border border-white/10 py-3 px-2">
             <div className="text-[11px] text-white/60 mb-0.5">Tempo</div>
-            <div className="text-lg font-bold tabular-nums">{formatTime(snapshot.elapsedSeconds)}</div>
+            <div className="text-lg font-bold tabular-nums">
+              {formatTime(snapshot.elapsedSeconds)}
+            </div>
           </div>
           <div className="rounded-xl bg-black/22 border border-white/10 py-3 px-2">
             <div className="text-[11px] text-white/60 mb-0.5">Jogadas</div>
@@ -193,5 +195,5 @@ export function VictoryModal({
         </div>
       </div>
     </div>
-  );
+  )
 }
