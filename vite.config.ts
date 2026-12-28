@@ -27,6 +27,35 @@ export default defineConfig(() => {
           }
         },
       },
+      // Rewrites the service worker precache list with the hashed files actually
+      // emitted to dist/, so a first visit is enough for the app to work offline.
+      {
+        name: 'pwa-precache-manifest',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return
+          }
+          const distDir = path.resolve(__dirname, 'dist')
+          const swPath = path.join(distDir, 'sw.js')
+          if (!fs.existsSync(swPath)) {
+            return
+          }
+          const listFiles = (dir: string): string[] =>
+            fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+              const full = path.join(dir, entry.name)
+              return entry.isDirectory() ? listFiles(full) : [full]
+            })
+          const files = listFiles(distDir)
+            .map((file) => `/${path.relative(distDir, file).split(path.sep).join('/')}`)
+            .filter((file) => file !== '/sw.js' && file !== '/og.png')
+          const source = fs.readFileSync(swPath, 'utf8')
+          fs.writeFileSync(
+            swPath,
+            source.replace(`'__PRECACHE__'`, JSON.stringify(['/', ...files])),
+          )
+        },
+      },
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
