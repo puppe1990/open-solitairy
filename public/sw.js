@@ -1,4 +1,4 @@
-const CACHE = 'open-solitairy-v1'
+const CACHE = 'open-solitairy-v2'
 // Replaced at build time by the Vite plugin with every file emitted to dist/.
 const PRECACHE = '__PRECACHE__'
 

@@ -11,3 +11,13 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     })
   })
 }
+
+const standaloneNavigator = navigator as Navigator & { standalone?: boolean }
+const isStandalone =
+  window.matchMedia('(display-mode: standalone)').matches || standaloneNavigator.standalone === true
+
+if (isStandalone) {
+  // Locked orientation is progressive: the manifest already asks for portrait, and
+  // browsers without Screen Orientation support simply keep following the device.
+  void screen.orientation?.lock?.('portrait')?.catch(() => {})
+}

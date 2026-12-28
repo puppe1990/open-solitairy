@@ -34,7 +34,7 @@
 - **Desafio diário** — mesma semente para todo mundo a cada dia, com sequência, melhores tempos e ranking local por tempo/jogadas.
 - **Estatísticas** — taxa de vitória, recorde, médias, histórico de partidas ganhas e gráfico de evolução.
 - **Temas e acessibilidade** — cores de mesa e verso livres, estilos de carta (clássico, creme, 4 cores, noturno), perfis de som, vibração, índice grande, modo canhoto e dica estratégica.
-- **PWA offline** — instalável na tela inicial, abre em modo standalone e funciona sem internet depois da primeira visita.
+- **PWA offline** — instalável na tela inicial, abre em modo standalone em retrato e funciona sem internet depois da primeira visita.
 - **Sem conta e sem backend** — tema, partida em andamento, estatísticas e desafio ficam no `localStorage` do aparelho.
 - **Atalhos de teclado** — `Enter`/`Espaço` inicia, `Z` desfaz, `H` mostra dica, `P` pausa, `M` liga/desliga o som e `Esc` volta/fecha modais.
 
