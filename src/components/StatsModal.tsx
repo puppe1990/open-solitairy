@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw, Trash2, Trophy, X } from 'lucide-react';
+import { CalendarDays, RotateCcw, Trash2, Trophy, X } from 'lucide-react';
 import { formatTime } from '../game/rules';
 import { computeStatsSummary, formatWinDate } from '../game/stats';
 import type { DrawCount, GameStats, StatsFilter } from '../game/types';
+import { WinRateChart } from './WinRateChart';
 
 interface StatsModalProps {
   open: boolean;
   stats: GameStats;
   onReplayGame: (seed: number, drawCount: DrawCount) => void;
+  onOpenDaily: () => void;
   onRequestReset: () => void;
   onClose: () => void;
 }
@@ -18,7 +20,7 @@ const FILTER_OPTIONS: { id: StatsFilter; label: string }[] = [
   { id: 3, label: 'Comprar 3' },
 ];
 
-export function StatsModal({ open, stats, onReplayGame, onRequestReset, onClose }: StatsModalProps) {
+export function StatsModal({ open, stats, onReplayGame, onOpenDaily, onRequestReset, onClose }: StatsModalProps) {
   const [filter, setFilter] = useState<StatsFilter>('all');
 
   const summary = useMemo(() => computeStatsSummary(stats, filter), [stats, filter]);
@@ -97,6 +99,23 @@ export function StatsModal({ open, stats, onReplayGame, onRequestReset, onClose 
 
         {/* Scrollable body */}
         <div className="overflow-y-auto px-5 py-3 space-y-5 scrollbar-none">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenDaily();
+            }}
+            className="w-full min-h-[44px] px-3.5 rounded-xl bg-amber-400/[0.09] hover:bg-amber-400/[0.15] border border-amber-300/24 flex items-center justify-between text-left transition-colors focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <span className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+              <CalendarDays className="w-4 h-4 shrink-0" />
+              Desafio Diário · Ranking de hoje
+            </span>
+            <span className="text-[11px] font-semibold text-amber-300/90 whitespace-nowrap">
+              Abrir
+            </span>
+          </button>
+
           {/* Win rate hero readout */}
           <section className="rounded-2xl bg-white/[0.04] border border-white/10 p-4">
             <div className="flex items-end justify-between gap-3 mb-2.5">
@@ -170,6 +189,9 @@ export function StatsModal({ open, stats, onReplayGame, onRequestReset, onClose 
               </span>
             </div>
           </section>
+
+          {/* Interactive D3 win-rate evolution chart */}
+          <WinRateChart outcomes={stats.recentOutcomes} filter={filter} />
 
           {/* Won games history */}
           <section className="space-y-2.5">

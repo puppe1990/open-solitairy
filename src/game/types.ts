@@ -44,6 +44,7 @@ export interface SolitaireState {
   };
   history: HistoryEntry[];
   won: boolean;
+  dailyChallengeDate?: string; // YYYY-MM-DD (UTC) when playing a daily challenge
 }
 
 export interface HintResult {
@@ -52,6 +53,25 @@ export interface HintResult {
   destination: PileLocation;
   description: string;
   priority: number;
+}
+
+export type StrategyHintKind = 'foundation-chain' | 'tableau-order' | 'single' | 'stock';
+
+export interface StrategyStep {
+  source: PileLocation;
+  cardIndex: number;
+  cardId: string;
+  destination: PileLocation;
+  description: string;
+  toFoundation: boolean;
+  flipped: boolean;
+}
+
+export interface StrategyHintResult extends HintResult {
+  kind: StrategyHintKind;
+  steps: StrategyStep[];
+  headline: string;
+  scoreGain: number;
 }
 
 export interface WonGameRecord {
@@ -63,6 +83,28 @@ export interface WonGameRecord {
   elapsedSeconds: number;
   undoCount: number;
   seed: number;
+}
+
+export interface GameOutcomeRecord {
+  id: string;
+  completedAt: string; // ISO string
+  drawCount: DrawCount;
+  won: boolean;
+  score?: number;
+  elapsedSeconds?: number;
+}
+
+export interface WinRatePoint {
+  index: number; // 1..N chronological within window
+  id: string;
+  completedAt: string;
+  drawCount: DrawCount;
+  won: boolean;
+  winsSoFar: number;
+  gamesSoFar: number;
+  winRatePercent: number;
+  score?: number;
+  elapsedSeconds?: number;
 }
 
 export type StatsFilter = 'all' | DrawCount;
@@ -84,6 +126,34 @@ export interface GameStats {
     3: ModeStats;
   };
   wonHistory: WonGameRecord[];
+  recentOutcomes: GameOutcomeRecord[];
+}
+
+export type DailyRankingSort = 'time' | 'moves';
+
+export interface DailyAttemptRecord {
+  id: string;
+  dateKey: string; // YYYY-MM-DD (UTC)
+  seed: number;
+  completedAt: string; // ISO string
+  elapsedSeconds: number;
+  moves: number;
+  score: number;
+  undoCount: number;
+}
+
+export interface DailyChallengeDaySummary {
+  dateKey: string;
+  seed: number;
+  attempts: number;
+  bestTimeSeconds: number;
+  bestMoves: number;
+  bestScore: number;
+  hasNoUndoWin: boolean;
+}
+
+export interface DailyChallengeStore {
+  attempts: DailyAttemptRecord[];
 }
 
 export type ScreenMode = 'title' | 'playing' | 'paused' | 'gameover';
@@ -107,6 +177,7 @@ export interface ThemeConfig {
   hapticsEnabled: boolean;
   hapticIntensity: HapticIntensity;
   showMoveHints: boolean;
+  strategyHintsEnabled: boolean;
   autoCompleteEnabled: boolean;
   largeIndex: boolean;
 }

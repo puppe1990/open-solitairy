@@ -170,6 +170,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   hapticsEnabled: true,
   hapticIntensity: 'light',
   showMoveHints: true,
+  strategyHintsEnabled: true,
   autoCompleteEnabled: true,
   largeIndex: false,
 };

@@ -3,13 +3,15 @@ import {
   isValidHapticIntensity,
   isValidSoundProfile,
 } from './feedback';
+import { normalizeDailyStore } from './daily';
 import { EMPTY_STATS, normalizeStats } from './stats';
 import { DEFAULT_THEME } from './themes';
-import type { GameStats, SolitaireState, ThemeConfig } from './types';
+import type { DailyChallengeStore, GameStats, SolitaireState, ThemeConfig } from './types';
 
 const THEME_KEY = 'paciencia_theme_v1';
 const GAME_KEY = 'paciencia_game_v1';
 const STATS_KEY = 'paciencia_stats_v1';
+const DAILY_KEY = 'paciencia_daily_v1';
 
 export const DEFAULT_STATS: GameStats = { ...EMPTY_STATS };
 
@@ -122,5 +124,23 @@ export function clearStats(): void {
     localStorage.removeItem(STATS_KEY);
   } catch {
     // Ignore
+  }
+}
+
+export function loadDailyStore(): DailyChallengeStore {
+  try {
+    const raw = localStorage.getItem(DAILY_KEY);
+    if (!raw) return normalizeDailyStore(null);
+    return normalizeDailyStore(JSON.parse(raw) as Partial<DailyChallengeStore>);
+  } catch {
+    return normalizeDailyStore(null);
+  }
+}
+
+export function saveDailyStore(store: DailyChallengeStore): void {
+  try {
+    localStorage.setItem(DAILY_KEY, JSON.stringify(normalizeDailyStore(store)));
+  } catch {
+    // Ignore storage quota or private-mode errors
   }
 }

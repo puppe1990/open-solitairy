@@ -1,6 +1,14 @@
-import type { DrawCount, GameStats, StatsFilter, WonGameRecord } from './types';
+import type {
+  DrawCount,
+  GameOutcomeRecord,
+  GameStats,
+  StatsFilter,
+  WinRatePoint,
+  WonGameRecord,
+} from './types';
 
 export const MAX_WON_HISTORY = 100;
+export const MAX_RECENT_OUTCOMES = 100;
 
 export const EMPTY_STATS: GameStats = {
   gamesPlayed: 0,
@@ -14,6 +22,7 @@ export const EMPTY_STATS: GameStats = {
     3: { gamesPlayed: 0, gamesWon: 0 },
   },
   wonHistory: [],
+  recentOutcomes: [],
 };
 
 export interface StatsSummary {
@@ -39,10 +48,23 @@ export function normalizeStats(raw?: Partial<GameStats> | null): GameStats {
       ...EMPTY_STATS,
       byDraw: { 1: { gamesPlayed: 0, gamesWon: 0 }, 3: { gamesPlayed: 0, gamesWon: 0 } },
       wonHistory: [],
+      recentOutcomes: [],
     };
   }
 
   const history = Array.isArray(raw.wonHistory) ? raw.wonHistory : [];
+  const rawOutcomes = Array.isArray(raw.recentOutcomes) ? raw.recentOutcomes : null;
+  const recentOutcomes: GameOutcomeRecord[] =
+    rawOutcomes !== null
+      ? rawOutcomes.slice(0, MAX_RECENT_OUTCOMES)
+      : history.slice(0, MAX_RECENT_OUTCOMES).map((item) => ({
+          id: item.id,
+          completedAt: item.completedAt,
+          drawCount: item.drawCount,
+          won: true,
+          score: item.score,
+          elapsedSeconds: item.elapsedSeconds,
+        }));
   const totalPlayed = Math.max(0, typeof raw.gamesPlayed === 'number' ? raw.gamesPlayed : 0);
   const totalWon = Math.max(0, Math.min(totalPlayed, typeof raw.gamesWon === 'number' ? raw.gamesWon : 0));
 
@@ -76,11 +98,23 @@ export function normalizeStats(raw?: Partial<GameStats> | null): GameStats {
     bestStreak: Math.max(0, typeof raw.bestStreak === 'number' ? raw.bestStreak : 0),
     byDraw,
     wonHistory: history.slice(0, MAX_WON_HISTORY),
+    recentOutcomes,
   };
 }
 
-export function recordAbandonedGame(stats: GameStats, drawCount: DrawCount): GameStats {
+export function recordAbandonedGame(
+  stats: GameStats,
+  drawCount: DrawCount,
+  meta?: { id?: string; completedAt?: string }
+): GameStats {
   const base = normalizeStats(stats);
+  const outcome: GameOutcomeRecord = {
+    id: meta?.id ?? `loss-${Date.now()}-${base.gamesPlayed + 1}`,
+    completedAt: meta?.completedAt ?? new Date().toISOString(),
+    drawCount,
+    won: false,
+  };
+
   return {
     ...base,
     gamesPlayed: base.gamesPlayed + 1,
@@ -92,6 +126,7 @@ export function recordAbandonedGame(stats: GameStats, drawCount: DrawCount): Gam
         gamesPlayed: base.byDraw[drawCount].gamesPlayed + 1,
       },
     },
+    recentOutcomes: [outcome, ...base.recentOutcomes].slice(0, MAX_RECENT_OUTCOMES),
   };
 }
 
@@ -111,8 +146,18 @@ export function recordWonGame(
     seed: record.seed,
   };
 
+  const outcome: GameOutcomeRecord = {
+    id: entry.id,
+    completedAt: entry.completedAt,
+    drawCount: entry.drawCount,
+    won: true,
+    score: entry.score,
+    elapsedSeconds: entry.elapsedSeconds,
+  };
+
   const nextStreak = base.currentStreak + 1;
   const nextHistory = [entry, ...base.wonHistory].slice(0, MAX_WON_HISTORY);
+  const nextOutcomes = [outcome, ...base.recentOutcomes].slice(0, MAX_RECENT_OUTCOMES);
 
   return {
     gamesPlayed: base.gamesPlayed + 1,
@@ -132,7 +177,44 @@ export function recordWonGame(
       },
     },
     wonHistory: nextHistory,
+    recentOutcomes: nextOutcomes,
   };
+}
+
+/**
+ * Builds a chronological cumulative win-rate evolution series over the most recent `limit`
+ * games matching `filter` (where `outcomes` is stored newest-first).
+ */
+export function computeWinRateSeries(
+  outcomes: GameOutcomeRecord[],
+  filter: StatsFilter = 'all',
+  limit = 30
+): WinRatePoint[] {
+  if (!Array.isArray(outcomes) || outcomes.length === 0 || limit <= 0) {
+    return [];
+  }
+
+  const filtered = filter === 'all' ? outcomes : outcomes.filter((o) => o.drawCount === filter);
+  const windowNewestFirst = filtered.slice(0, limit);
+  const chronological = [...windowNewestFirst].reverse();
+
+  let wins = 0;
+  return chronological.map((item, idx) => {
+    const gamesSoFar = idx + 1;
+    if (item.won) wins += 1;
+    return {
+      index: gamesSoFar,
+      id: item.id,
+      completedAt: item.completedAt,
+      drawCount: item.drawCount,
+      won: item.won,
+      winsSoFar: wins,
+      gamesSoFar,
+      winRatePercent: Math.round((wins / gamesSoFar) * 100),
+      score: item.score,
+      elapsedSeconds: item.elapsedSeconds,
+    };
+  });
 }
 
 export function filterWonHistory(history: WonGameRecord[], filter: StatsFilter): WonGameRecord[] {

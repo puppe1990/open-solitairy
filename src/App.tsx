@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  CalendarDays,
+  Check,
   Lightbulb,
   Palette,
   Pause,
@@ -10,19 +12,31 @@ import {
   Undo2,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { ConfirmModal } from './components/ConfirmModal';
+import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { PauseModal } from './components/PauseModal';
 import { CardBackArt, PlayingCard, SuitIcon } from './components/PlayingCard';
 import { StatsModal } from './components/StatsModal';
 import { ThemeCustomizer } from './components/ThemeCustomizer';
 import { TitleScreen } from './components/TitleScreen';
 import { VictoryCascade } from './components/VictoryCascade';
-import { VictoryModal } from './components/VictoryModal';
+import { VictoryModal, type DailyVictoryMeta } from './components/VictoryModal';
 import { soundFX } from './game/audio';
+import {
+  buildDailyShareText,
+  DAILY_DRAW_COUNT,
+  formatDailyBadgePt,
+  getDailyChallengeInfo,
+  getDailyStreak,
+  getDayAttempts,
+  recordDailyAttempt,
+} from './game/daily';
 import { triggerHaptic, type HapticEvent } from './game/feedback';
 import { computeCardFlights, type RectSnapshot } from './game/motion';
 import { dealWinnableGame } from './game/solver';
+import { findStrategyHint } from './game/strategy';
 import {
   canAutoComplete,
   canPlaceOnFoundation,
@@ -43,9 +57,11 @@ import { normalizeStats, recordAbandonedGame, recordWonGame } from './game/stats
 import {
   clearSavedGame,
   clearStats,
+  loadDailyStore,
   loadSavedGame,
   loadStats,
   loadTheme,
+  saveDailyStore,
   saveGame,
   saveStats,
   saveTheme,
@@ -53,12 +69,14 @@ import {
 import { DEFAULT_THEME, getTableInk, resolveFeltColor } from './game/themes';
 import type {
   Card,
+  DailyChallengeStore,
   DrawCount,
   GameStats,
-  HintResult,
   PileLocation,
   ScreenMode,
   SolitaireState,
+  StrategyHintResult,
+  StrategyStep,
   Suit,
   ThemeConfig,
 } from './game/types';
@@ -86,6 +104,7 @@ interface VictorySnapshot {
   moves: number;
   elapsedSeconds: number;
   undoCount: number;
+  dailyMeta?: DailyVictoryMeta;
 }
 
 const FOUNDATION_SUIT_HINTS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -99,6 +118,7 @@ function isSamePile(a: PileLocation | null | undefined, b: PileLocation): boolea
 export default function App() {
   const [theme, setTheme] = useState<ThemeConfig>(() => loadTheme());
   const [stats, setStats] = useState<GameStats>(() => loadStats());
+  const [dailyStore, setDailyStore] = useState<DailyChallengeStore>(() => loadDailyStore());
   const [savedAtBoot] = useState<SolitaireState | null>(() => loadSavedGame());
 
   const [game, setGame] = useState<SolitaireState>(() => {
@@ -121,14 +141,27 @@ export default function App() {
 
   const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [confirmNewOpen, setConfirmNewOpen] = useState(false);
   const [confirmResetStatsOpen, setConfirmResetStatsOpen] = useState(false);
   const [selected, setSelected] = useState<SelectedRef | null>(null);
-  const [hint, setHint] = useState<HintResult | null>(null);
+  const [strategyHint, setStrategyHint] = useState<StrategyHintResult | null>(null);
+  const [hintStepIdx, setHintStepIdx] = useState(0);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [autoCompleting, setAutoCompleting] = useState(false);
   const [victorySnapshot, setVictorySnapshot] = useState<VictorySnapshot | null>(null);
   const recordedWinSeedRef = useRef<number | null>(null);
+  const hasRecordedCurrentWinRef = useRef(false);
+
+  const todayDaily = useMemo(() => getDailyChallengeInfo(), []);
+  const todayBestAttempt = useMemo(
+    () => getDayAttempts(dailyStore, todayDaily.dateKey, 'time')[0] ?? null,
+    [dailyStore, todayDaily.dateKey]
+  );
+  const dailyStreak = useMemo(
+    () => getDailyStreak(dailyStore, todayDaily.dateKey),
+    [dailyStore, todayDaily.dateKey]
+  );
 
   // Measure tableau area height to adapt vertical card stacking cleanly on phones
   const tableauAreaRef = useRef<HTMLDivElement | null>(null);
@@ -198,7 +231,8 @@ export default function App() {
   }, []);
 
   const clearHint = useCallback(() => {
-    setHint(null);
+    setStrategyHint(null);
+    setHintStepIdx(0);
     if (hintTimerRef.current) {
       window.clearTimeout(hintTimerRef.current);
       hintTimerRef.current = null;
@@ -348,6 +382,7 @@ export default function App() {
       screen !== 'playing' ||
       themeModalOpen ||
       statsModalOpen ||
+      dailyModalOpen ||
       confirmNewOpen ||
       confirmResetStatsOpen ||
       game.won
@@ -358,7 +393,48 @@ export default function App() {
       setGame((prev) => (prev.won ? prev : { ...prev, elapsedSeconds: prev.elapsedSeconds + 1 }));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [screen, themeModalOpen, statsModalOpen, confirmNewOpen, confirmResetStatsOpen, game.won]);
+  }, [
+    screen,
+    themeModalOpen,
+    statsModalOpen,
+    dailyModalOpen,
+    confirmNewOpen,
+    confirmResetStatsOpen,
+    game.won,
+  ]);
+
+  const handleCopyResult = useCallback(
+    async (text: string): Promise<boolean> => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast('Resultado copiado!');
+          return true;
+        }
+      } catch {
+        // Fallback below
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) {
+          showToast('Resultado copiado!');
+          return true;
+        }
+      } catch {
+        // Ignore
+      }
+      showToast('Não foi possível copiar o resultado');
+      return false;
+    },
+    [showToast]
+  );
 
   // Handle victory recording
   const handleVictory = useCallback(
@@ -366,16 +442,43 @@ export default function App() {
       setAutoCompleting(false);
       clearHint();
       setSelected(null);
+
+      let dailyMeta: DailyVictoryMeta | undefined;
+      if (wonState.dailyChallengeDate && !hasRecordedCurrentWinRef.current) {
+        const info = getDailyChallengeInfo(wonState.dailyChallengeDate);
+        const result = recordDailyAttempt(dailyStore, {
+          dateKey: info.dateKey,
+          seed: wonState.seed,
+          elapsedSeconds: wonState.elapsedSeconds,
+          moves: wonState.moves,
+          score: wonState.score,
+          undoCount: wonState.undoCount,
+        });
+        saveDailyStore(result.store);
+        setDailyStore(result.store);
+        const updatedStreak = getDailyStreak(result.store, todayDaily.dateKey).currentStreak;
+        dailyMeta = {
+          dateKey: info.dateKey,
+          code: info.code,
+          isNewBestTime: result.isNewBestTime,
+          isNewBestMoves: result.isNewBestMoves,
+          streak: updatedStreak,
+          shareText: buildDailyShareText(info, result.record),
+        };
+      }
+
       const snap: VictorySnapshot = {
         score: wonState.score,
         moves: wonState.moves,
         elapsedSeconds: wonState.elapsedSeconds,
         undoCount: wonState.undoCount,
+        dailyMeta,
       };
       setVictorySnapshot(snap);
       soundFX.playVictory();
       haptic('victory');
-      if (recordedWinSeedRef.current !== wonState.seed) {
+      if (!hasRecordedCurrentWinRef.current) {
+        hasRecordedCurrentWinRef.current = true;
         recordedWinSeedRef.current = wonState.seed;
         setStats((prev) => {
           const updated = recordWonGame(prev, {
@@ -392,7 +495,7 @@ export default function App() {
       }
       setScreen('gameover');
     },
-    [clearHint, haptic]
+    [clearHint, haptic, dailyStore, todayDaily.dateKey]
   );
 
   // Auto-complete cascade loop
@@ -428,6 +531,7 @@ export default function App() {
         });
       }
       recordedWinSeedRef.current = null;
+      hasRecordedCurrentWinRef.current = false;
       const targetDraw = drawOverride ?? preferredDraw;
       const fresh = dealWinnableGame(targetDraw, game.seed);
       clearSavedGame();
@@ -448,6 +552,44 @@ export default function App() {
     [game.moves, game.won, game.seed, game.drawCount, preferredDraw, clearHint, haptic]
   );
 
+  const handleStartDailyChallenge = useCallback(
+    (targetDateKey?: string) => {
+      if (screen === 'playing' && game.moves > 0 && !game.won && !hasRecordedCurrentWinRef.current) {
+        setStats((prev) => {
+          const updated = recordAbandonedGame(prev, game.drawCount);
+          saveStats(updated);
+          return updated;
+        });
+      }
+      recordedWinSeedRef.current = null;
+      hasRecordedCurrentWinRef.current = false;
+      const info = getDailyChallengeInfo(targetDateKey ?? todayDaily.dateKey);
+      const fresh: SolitaireState = {
+        ...dealGame(DAILY_DRAW_COUNT, info.seed),
+        dailyChallengeDate: info.dateKey,
+      };
+      clearSavedGame();
+      prevRectsRef.current = null;
+      setPreferredDraw(DAILY_DRAW_COUNT);
+      setGame(fresh);
+      setSelected(null);
+      clearHint();
+      setAutoCompleting(false);
+      setVictorySnapshot(null);
+      setDailyModalOpen(false);
+      setStatsModalOpen(false);
+      setConfirmNewOpen(false);
+      setScreen('playing');
+      soundFX.playRecycle();
+      haptic('recycle');
+      showToast(`Desafio Diário ${info.badgeDate} · ${info.code}`);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    },
+    [screen, game.moves, game.won, game.drawCount, todayDaily.dateKey, clearHint, showToast, haptic]
+  );
+
   const handleReplayFromHistory = useCallback(
     (seed: number, drawCount: DrawCount) => {
       if (screen === 'playing' && game.moves > 0 && !game.won && recordedWinSeedRef.current !== game.seed) {
@@ -458,6 +600,7 @@ export default function App() {
         });
       }
       recordedWinSeedRef.current = null;
+      hasRecordedCurrentWinRef.current = false;
       prevRectsRef.current = null;
       const replay = dealGame(drawCount, seed);
       clearSavedGame();
@@ -486,6 +629,7 @@ export default function App() {
   }, [clearHint]);
 
   const handleRestartSameDeal = useCallback(() => {
+    hasRecordedCurrentWinRef.current = false;
     captureBoardRects();
     setGame((prev) => restartSameDeal(prev));
     setSelected(null);
@@ -521,13 +665,47 @@ export default function App() {
 
   const executeMove = useCallback(
     (source: PileLocation, cardIndex: number, destination: PileLocation): boolean => {
+      const movedCardId =
+        source.zone === 'waste'
+          ? game.waste[cardIndex]?.id
+          : source.zone === 'foundation'
+            ? game.foundations[source.index]?.[cardIndex]?.id
+            : source.zone === 'tableau'
+              ? game.tableau[source.index]?.[cardIndex]?.id
+              : undefined;
+
       const res = moveCards(game, source, cardIndex, destination);
       if (!res.moved) return false;
 
       captureBoardRects();
       setGame(res.state);
       setSelected(null);
-      clearHint();
+
+      // Auto-advance multi-step strategy hint when the user plays the active step
+      const activeStep = strategyHint?.steps[hintStepIdx] ?? null;
+      const matchesActiveStep =
+        activeStep !== null &&
+        movedCardId !== undefined &&
+        activeStep.cardId === movedCardId &&
+        isSamePile(activeStep.source, source) &&
+        (isSamePile(activeStep.destination, destination) ||
+          (activeStep.toFoundation && destination.zone === 'foundation'));
+
+      if (
+        matchesActiveStep &&
+        strategyHint &&
+        !res.state.won &&
+        hintStepIdx + 1 < strategyHint.steps.length
+      ) {
+        setHintStepIdx((i) => i + 1);
+        if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = window.setTimeout(() => {
+          setStrategyHint(null);
+          setHintStepIdx(0);
+        }, 15000);
+      } else {
+        clearHint();
+      }
 
       if (res.toFoundation) {
         const topRank =
@@ -552,7 +730,7 @@ export default function App() {
       }
       return true;
     },
-    [game, captureBoardRects, clearHint, handleVictory, haptic]
+    [game, strategyHint, hintStepIdx, captureBoardRects, clearHint, handleVictory, haptic]
   );
 
   const handleUndo = useCallback(() => {
@@ -572,20 +750,74 @@ export default function App() {
   const handleHint = useCallback(() => {
     if (screen !== 'playing' || autoCompleting) return;
     setSelected(null);
-    const nextHint = findHint(game);
+
+    let nextHint: StrategyHintResult | null = null;
+    if (theme.strategyHintsEnabled) {
+      nextHint = findStrategyHint(game);
+    } else {
+      const basic = findHint(game);
+      if (basic) {
+        const isStock = basic.source.zone === 'stock';
+        const cardId =
+          basic.source.zone === 'waste'
+            ? (game.waste[basic.cardIndex]?.id ?? 'waste-top')
+            : basic.source.zone === 'foundation'
+              ? (game.foundations[basic.source.index]?.[basic.cardIndex]?.id ?? 'f')
+              : basic.source.zone === 'tableau'
+                ? (game.tableau[basic.source.index]?.[basic.cardIndex]?.id ?? 't')
+                : 'stock-pile';
+        nextHint = {
+          ...basic,
+          kind: isStock ? 'stock' : 'single',
+          headline: isStock ? 'Próximo passo' : 'Jogada sugerida',
+          scoreGain: 0,
+          steps: [
+            {
+              source: basic.source,
+              cardIndex: basic.cardIndex,
+              cardId,
+              destination: basic.destination,
+              description: basic.description,
+              toFoundation: basic.destination.zone === 'foundation',
+              flipped: false,
+            },
+          ],
+        };
+      }
+    }
+
     if (!nextHint) {
+      clearHint();
       soundFX.playInvalid();
       haptic('invalid');
       showToast('Nenhuma jogada disponível no momento');
       return;
     }
-    setHint(nextHint);
+
+    setStrategyHint(nextHint);
+    setHintStepIdx(0);
     soundFX.playHint();
     haptic('hint');
-    showToast(nextHint.description, 3200);
     if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
-    hintTimerRef.current = window.setTimeout(() => setHint(null), 3500);
-  }, [screen, autoCompleting, game, showToast, haptic]);
+
+    if (nextHint.steps.length > 1) {
+      setToastMsg(null);
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      hintTimerRef.current = window.setTimeout(() => {
+        setStrategyHint(null);
+        setHintStepIdx(0);
+      }, 15000);
+    } else {
+      showToast(nextHint.steps[0]?.description ?? nextHint.description, 3200);
+      hintTimerRef.current = window.setTimeout(() => {
+        setStrategyHint(null);
+        setHintStepIdx(0);
+      }, 3500);
+    }
+  }, [screen, autoCompleting, theme.strategyHintsEnabled, game, clearHint, showToast, haptic]);
 
   const handleRequestNewGame = useCallback(() => {
     if (screen === 'playing' && game.moves > 0 && !game.won) {
@@ -912,15 +1144,72 @@ export default function App() {
     return index === selected.cardIndex;
   };
 
+  const activeHintStep: StrategyStep | null = strategyHint?.steps[hintStepIdx] ?? null;
+  const remainingHintSteps: StrategyStep[] = strategyHint
+    ? strategyHint.steps.slice(hintStepIdx)
+    : [];
+  const showStrategyBanner = Boolean(
+    strategyHint && strategyHint.steps.length > 1 && screen === 'playing'
+  );
+
   const isHintSourceCard = (source: PileLocation, index: number): boolean => {
-    if (!hint) return false;
-    if (!isSamePile(hint.source, source)) return false;
-    if (source.zone === 'tableau') return index >= hint.cardIndex;
-    return index === hint.cardIndex;
+    if (!activeHintStep) return false;
+    if (!isSamePile(activeHintStep.source, source)) return false;
+    if (source.zone === 'tableau') return index >= activeHintStep.cardIndex;
+    return index === activeHintStep.cardIndex;
+  };
+
+  const getSourceStepBadge = (cardId: string, source: PileLocation, index: number): number | null => {
+    if (!strategyHint || strategyHint.steps.length <= 1) return null;
+    for (let i = 0; i < remainingHintSteps.length; i++) {
+      const step = remainingHintSteps[i];
+      if (i === 0) {
+        if (isSamePile(step.source, source) && index === step.cardIndex) return 1;
+      } else if (step.cardId === cardId) {
+        return i + 1;
+      }
+    }
+    return null;
+  };
+
+  const isUpcomingSourceCard = (cardId: string, source: PileLocation, index: number): boolean => {
+    const badge = getSourceStepBadge(cardId, source, index);
+    return badge !== null && badge >= 2;
   };
 
   const isHintDestPile = (dest: PileLocation): boolean => {
-    return Boolean(hint && isSamePile(hint.destination, dest));
+    return Boolean(activeHintStep && isSamePile(activeHintStep.destination, dest));
+  };
+
+  const getDestStepBadge = (dest: PileLocation): number | null => {
+    if (!strategyHint || strategyHint.steps.length <= 1) return null;
+    for (let i = 0; i < remainingHintSteps.length; i++) {
+      const step = remainingHintSteps[i];
+      if (isSamePile(step.destination, dest)) return i + 1;
+    }
+    return null;
+  };
+
+  const renderStepBadge = (stepNum: number, role: 'source' | 'dest') => {
+    const isActive = stepNum === 1;
+    const toneClass = isActive
+      ? role === 'source'
+        ? 'bg-amber-400 text-[#1a1306] ring-1 ring-amber-100/90'
+        : 'bg-emerald-400 text-[#052319] ring-1 ring-emerald-100/90'
+      : 'bg-sky-300 text-[#071f2e] ring-1 ring-white/80';
+    const posClass =
+      role === 'source'
+        ? '-top-[7px] left-1/2 -translate-x-1/2'
+        : 'bottom-[3px] right-[3px]';
+    return (
+      <span
+        aria-hidden="true"
+        data-hint-badge={`${role}-${stepNum}`}
+        className={`absolute ${posClass} z-40 pointer-events-none w-4 h-4 sm:w-[18px] sm:h-[18px] rounded-full text-[9px] sm:text-[10px] font-extrabold leading-none flex items-center justify-center shadow-md ${toneClass}`}
+      >
+        {stepNum}
+      </span>
+    );
   };
 
   // Build Stock + Waste slot JSX
@@ -931,7 +1220,7 @@ export default function App() {
     const visibleWasteStart =
       game.drawCount === 3 ? Math.max(0, wasteCount - 3) : Math.max(0, wasteCount - 1);
     const visibleWaste = game.waste.slice(visibleWasteStart);
-    const stockIsHint = Boolean(hint && hint.source.zone === 'stock');
+    const stockIsHint = Boolean(activeHintStep && activeHintStep.source.zone === 'stock');
 
     const stockSlot = (
       <div key="stock" data-stock-slot="true" className="relative w-full aspect-[5/7]">
@@ -1017,6 +1306,9 @@ export default function App() {
               );
             }
 
+            const wasteStepBadge = getSourceStepBadge(card.id, { zone: 'waste' }, realIndex);
+            const wasteUpcoming = isUpcomingSourceCard(card.id, { zone: 'waste' }, realIndex);
+
             return (
               <button
                 key={card.id}
@@ -1031,7 +1323,7 @@ export default function App() {
                 aria-label={`Descarte: ${RANK_LABELS[card.rank]} de ${SUIT_NAMES_PT[card.suit]}`}
                 className={`absolute inset-0 w-full h-full touch-none focus-visible:outline-2 focus-visible:outline-amber-300 rounded-[6px] sm:rounded-[8px] ${
                   dragged ? 'opacity-25' : ''
-                }`}
+                } ${wasteUpcoming ? 'hint-next-glow' : ''}`}
                 style={{
                   transform: `translateX(${fanOffsetPct}%)`,
                   zIndex: localIdx + 2,
@@ -1045,6 +1337,7 @@ export default function App() {
                   compact
                   largeIndex={theme.largeIndex}
                 />
+                {wasteStepBadge !== null && renderStepBadge(wasteStepBadge, 'source')}
               </button>
             );
           })
@@ -1065,6 +1358,10 @@ export default function App() {
 
       const isTopDestHint = pile.length > 0 && hintDest;
 
+      const destStepBadge = getDestStepBadge(dest);
+      const isUpcomingEmptyDest = pile.length === 0 && destStepBadge !== null && destStepBadge >= 2;
+      const isUpcomingOccupiedDest = pile.length > 0 && destStepBadge !== null && destStepBadge >= 2;
+
       return (
         <div
           key={`foundation-${fIdx}`}
@@ -1076,17 +1373,22 @@ export default function App() {
               type="button"
               onClick={() => handleEmptyPileClick(dest)}
               aria-label={`Fundação ${fIdx + 1} vazia`}
-              className={`w-full h-full rounded-[6px] sm:rounded-[8px] border-[1.5px] border-dashed flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                hintDest ? 'hint-dest-glow' : ''
+              className={`relative w-full h-full rounded-[6px] sm:rounded-[8px] border-[1.5px] border-dashed flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                hintDest ? 'hint-dest-glow' : isUpcomingEmptyDest ? 'hint-next-glow' : ''
               }`}
               style={{
                 backgroundColor: ink.slotBg,
-                borderColor: hintDest ? '#34D399' : ink.slotBorder,
+                borderColor: hintDest
+                  ? '#34D399'
+                  : isUpcomingEmptyDest
+                    ? 'rgba(125,211,252,0.85)'
+                    : ink.slotBorder,
               }}
             >
               <span className="w-[42%] max-w-[26px] aspect-square opacity-28">
                 <SuitIcon suit={FOUNDATION_SUIT_HINTS[fIdx]} color={ink.text} />
               </span>
+              {destStepBadge !== null && renderStepBadge(destStepBadge, 'dest')}
             </button>
           ) : (
             <button
@@ -1099,9 +1401,9 @@ export default function App() {
                 else e.preventDefault();
               }}
               aria-label={`Fundação ${fIdx + 1}: ${RANK_LABELS[topCard.rank]} de ${SUIT_NAMES_PT[topCard.suit]}`}
-              className={`w-full h-full touch-none rounded-[6px] sm:rounded-[8px] focus-visible:outline-2 focus-visible:outline-amber-300 ${
+              className={`relative w-full h-full touch-none rounded-[6px] sm:rounded-[8px] focus-visible:outline-2 focus-visible:outline-amber-300 ${
                 dragged ? 'opacity-25' : ''
-              }`}
+              } ${isUpcomingOccupiedDest && !hintDest ? 'hint-next-glow' : ''}`}
             >
               <PlayingCard
                 card={topCard}
@@ -1112,6 +1414,7 @@ export default function App() {
                 compact
                 largeIndex={theme.largeIndex}
               />
+              {destStepBadge !== null && renderStepBadge(destStepBadge, 'dest')}
             </button>
           )}
         </div>
@@ -1155,8 +1458,8 @@ export default function App() {
         className="w-full shrink-0 pt-safe z-20"
         style={{ backgroundColor: ink.surface, borderBottom: `1px solid ${ink.border}` }}
       >
-        <div className="max-w-[780px] mx-auto h-12 px-3 sm:px-5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3.5 sm:gap-6 min-w-0">
+        <div className="max-w-[780px] mx-auto h-12 px-2.5 sm:px-5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <div className="flex flex-col leading-none">
               <span className="text-[10px] font-medium" style={{ color: ink.muted }}>
                 Pontos
@@ -1171,7 +1474,7 @@ export default function App() {
             </div>
             <div className="flex flex-col leading-none">
               <span className="text-[10px] font-medium" style={{ color: ink.muted }}>
-                Tempo
+                {game.dailyChallengeDate ? `Desafio ${formatDailyBadgePt(game.dailyChallengeDate)}` : 'Tempo'}
               </span>
               <span className="text-[15px] sm:text-base font-bold tabular-nums">
                 {formatTime(game.elapsedSeconds)}
@@ -1182,9 +1485,25 @@ export default function App() {
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <button
               type="button"
+              onClick={() => setDailyModalOpen(true)}
+              aria-label="Abrir Desafio Diário"
+              className={`relative min-w-[40px] sm:min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                game.dailyChallengeDate ? 'text-amber-300' : ''
+              }`}
+            >
+              <CalendarDays className="w-[18px] h-[18px]" />
+              {todayBestAttempt === null && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-amber-400"
+                />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setStatsModalOpen(true)}
               aria-label="Abrir estatísticas e histórico"
-              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300"
+              className="min-w-[40px] sm:min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               <BarChart3 className="w-[18px] h-[18px]" />
             </button>
@@ -1192,7 +1511,7 @@ export default function App() {
               type="button"
               onClick={() => setTheme((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))}
               aria-label={theme.soundEnabled ? 'Desativar som' : 'Ativar som'}
-              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300"
+              className="min-w-[40px] sm:min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               {theme.soundEnabled ? <Volume2 className="w-[18px] h-[18px]" /> : <VolumeX className="w-[18px] h-[18px] opacity-65" />}
             </button>
@@ -1200,7 +1519,7 @@ export default function App() {
               type="button"
               onClick={() => setScreen('paused')}
               aria-label="Pausar jogo"
-              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300"
+              className="min-w-[40px] sm:min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               <Pause className="w-[18px] h-[18px]" />
             </button>
@@ -1245,6 +1564,9 @@ export default function App() {
             const offsets = computeTableauOffsets(col);
             const hintDest = isHintDestPile(dest);
 
+            const destStepBadge = getDestStepBadge(dest);
+            const isUpcomingEmptyDest = col.length === 0 && destStepBadge !== null && destStepBadge >= 2;
+
             return (
               <div
                 key={`tableau-${colIdx}`}
@@ -1257,17 +1579,22 @@ export default function App() {
                     type="button"
                     onClick={() => handleEmptyPileClick(dest)}
                     aria-label={`Coluna ${colIdx + 1} vazia`}
-                    className={`w-full aspect-[5/7] rounded-[6px] sm:rounded-[8px] border-[1.5px] border-dashed flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                      hintDest ? 'hint-dest-glow' : ''
+                    className={`relative w-full aspect-[5/7] rounded-[6px] sm:rounded-[8px] border-[1.5px] border-dashed flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                      hintDest ? 'hint-dest-glow' : isUpcomingEmptyDest ? 'hint-next-glow' : ''
                     }`}
                     style={{
                       backgroundColor: ink.slotBg,
-                      borderColor: hintDest ? '#34D399' : ink.slotBorder,
+                      borderColor: hintDest
+                        ? '#34D399'
+                        : isUpcomingEmptyDest
+                          ? 'rgba(125,211,252,0.85)'
+                          : ink.slotBorder,
                     }}
                   >
                     <span className="text-[11px] font-bold opacity-35" style={{ color: ink.text }}>
                       K
                     </span>
+                    {destStepBadge !== null && renderStepBadge(destStepBadge, 'dest')}
                   </button>
                 ) : (
                   col.map((card, cardIdx) => {
@@ -1275,6 +1602,13 @@ export default function App() {
                     const dragged = isSourceDragged(dest, cardIdx);
                     const subStack = col.slice(cardIdx);
                     const isTopCardDestHint = hintDest && cardIdx === col.length - 1;
+                    const srcStepBadge = card.faceUp
+                      ? getSourceStepBadge(card.id, dest, cardIdx)
+                      : null;
+                    const upcomingSrc =
+                      card.faceUp && isUpcomingSourceCard(card.id, dest, cardIdx);
+                    const showTopDestBadge =
+                      cardIdx === col.length - 1 && destStepBadge === 1;
 
                     if (!card.faceUp) {
                       return (
@@ -1304,7 +1638,7 @@ export default function App() {
                         aria-label={`Coluna ${colIdx + 1}: ${RANK_LABELS[card.rank]} de ${SUIT_NAMES_PT[card.suit]}`}
                         className={`absolute inset-x-0 w-full touch-none rounded-[6px] sm:rounded-[8px] focus-visible:outline-2 focus-visible:outline-amber-300 ${
                           dragged ? 'opacity-20' : ''
-                        }`}
+                        } ${upcomingSrc && !isHintSourceCard(dest, cardIdx) ? 'hint-next-glow' : ''}`}
                         style={{ top: y, zIndex: cardIdx + 1 }}
                       >
                         <PlayingCard
@@ -1316,6 +1650,8 @@ export default function App() {
                           compact
                           largeIndex={theme.largeIndex}
                         />
+                        {srcStepBadge !== null && renderStepBadge(srcStepBadge, 'source')}
+                        {showTopDestBadge && renderStepBadge(1, 'dest')}
                       </button>
                     );
                   })
@@ -1325,8 +1661,72 @@ export default function App() {
           })}
         </div>
 
+        {/* Multi-step advanced strategy hint banner */}
+        {showStrategyBanner && strategyHint && (
+          <aside
+            role="status"
+            aria-live="polite"
+            data-strategy-banner="true"
+            className="absolute bottom-2 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:min-w-[340px] sm:max-w-[500px] z-30 rounded-2xl bg-[#0e1714]/94 border border-amber-300/35 px-3 py-2 shadow-2xl animate-pop-in"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {strategyHint.kind === 'foundation-chain' ? (
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                ) : (
+                  <Lightbulb className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                )}
+                <span className="text-xs font-bold text-amber-200 truncate">
+                  {strategyHint.headline}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={clearHint}
+                aria-label="Fechar dica estratégica"
+                className="w-8 h-8 -my-1 -mr-1.5 rounded-lg flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ol className="flex flex-col gap-1 mt-1.5">
+              {strategyHint.steps.map((step, idx) => {
+                const isDone = idx < hintStepIdx;
+                const isCurrent = idx === hintStepIdx;
+                const displayNum = isDone ? idx + 1 : idx - hintStepIdx + 1;
+                return (
+                  <li
+                    key={`${step.cardId}-${idx}`}
+                    data-strategy-step={isCurrent ? 'active' : isDone ? 'done' : 'upcoming'}
+                    className={`flex items-center gap-2 text-[11px] leading-snug rounded-lg px-1.5 py-0.5 transition-colors ${
+                      isCurrent
+                        ? 'bg-amber-400/14 text-white font-semibold'
+                        : isDone
+                          ? 'text-white/40 line-through'
+                          : 'text-white/75'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 rounded-full text-[9px] font-extrabold flex items-center justify-center shrink-0 ${
+                        isDone
+                          ? 'bg-emerald-400/25 text-emerald-300'
+                          : isCurrent
+                            ? 'bg-amber-400 text-[#1a1306]'
+                            : 'bg-sky-300/85 text-[#071f2e]'
+                      }`}
+                    >
+                      {isDone ? <Check className="w-2.5 h-2.5" /> : displayNum}
+                    </span>
+                    <span className="truncate">{step.description}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
+        )}
+
         {/* Transient hint / toast message floating softly above bottom dock */}
-        {toastMsg && screen === 'playing' && (
+        {toastMsg && !showStrategyBanner && screen === 'playing' && (
           <div
             role="status"
             aria-live="polite"
@@ -1450,21 +1850,25 @@ export default function App() {
       )}
 
       {/* Title Screen Overlay */}
-      {screen === 'title' && !themeModalOpen && !statsModalOpen && (
+      {screen === 'title' && !themeModalOpen && !statsModalOpen && !dailyModalOpen && (
         <TitleScreen
           theme={theme}
           drawCount={preferredDraw}
           onDrawCountChange={handleChangeDrawCount}
           savedGame={savedAtBoot}
           stats={stats}
+          dailyInfo={todayDaily}
+          dailyBestTimeSeconds={todayBestAttempt ? todayBestAttempt.elapsedSeconds : null}
+          dailyStreak={dailyStreak.currentStreak}
           onStartNew={() => startNewGame(preferredDraw)}
           onContinue={continueSavedGame}
+          onOpenDaily={() => setDailyModalOpen(true)}
           onOpenThemes={() => setThemeModalOpen(true)}
         />
       )}
 
       {/* Pause Modal */}
-      {screen === 'paused' && !themeModalOpen && !statsModalOpen && (
+      {screen === 'paused' && !themeModalOpen && !statsModalOpen && !dailyModalOpen && (
         <PauseModal
           game={game}
           theme={theme}
@@ -1477,27 +1881,40 @@ export default function App() {
 
       {/* Classic Victory Card Waterfall */}
       <VictoryCascade
-        active={screen === 'gameover' && !themeModalOpen && !statsModalOpen}
+        active={screen === 'gameover' && !themeModalOpen && !statsModalOpen && !dailyModalOpen}
         theme={theme}
       />
 
       {/* Victory Modal */}
-      {screen === 'gameover' && victorySnapshot && !themeModalOpen && !statsModalOpen && (
+      {screen === 'gameover' && victorySnapshot && !themeModalOpen && !statsModalOpen && !dailyModalOpen && (
         <VictoryModal
           snapshot={victorySnapshot}
           stats={stats}
           theme={theme}
           onPlayAgain={() => startNewGame()}
           onOpenStats={() => setStatsModalOpen(true)}
+          onOpenDaily={() => setDailyModalOpen(true)}
+          onCopyResult={handleCopyResult}
           onOpenThemes={() => setThemeModalOpen(true)}
         />
       )}
+
+      {/* Daily Challenge Modal */}
+      <DailyChallengeModal
+        open={dailyModalOpen}
+        info={todayDaily}
+        store={dailyStore}
+        onStartChallenge={handleStartDailyChallenge}
+        onCopyResult={handleCopyResult}
+        onClose={() => setDailyModalOpen(false)}
+      />
 
       {/* Statistics & Won History Modal */}
       <StatsModal
         open={statsModalOpen}
         stats={stats}
         onReplayGame={handleReplayFromHistory}
+        onOpenDaily={() => setDailyModalOpen(true)}
         onRequestReset={() => setConfirmResetStatsOpen(true)}
         onClose={() => setStatsModalOpen(false)}
       />

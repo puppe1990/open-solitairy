@@ -444,6 +444,26 @@ export function ThemeCustomizer({
               </span>
             </button>
 
+            {/* Advanced strategy hints */}
+            <button
+              type="button"
+              onClick={() => onUpdateTheme({ strategyHintsEnabled: !theme.strategyHintsEnabled })}
+              aria-pressed={theme.strategyHintsEnabled}
+              className="w-full min-h-[44px] flex items-center justify-between text-left py-1 focus-visible:outline-2 focus-visible:outline-amber-300 rounded-lg"
+            >
+              <div>
+                <span className="text-sm text-white/85 block">Dica estratégica</span>
+                <span className="text-[11px] text-white/55 block">Destaca sequências para fundações e ordem na mesa</span>
+              </div>
+              <span
+                className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                  theme.strategyHintsEnabled ? 'bg-amber-400 justify-end' : 'bg-white/20 justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow" />
+              </span>
+            </button>
+
             {/* Left-handed layout */}
             <button
               type="button"

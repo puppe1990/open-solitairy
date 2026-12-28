@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeStatsSummary,
+  computeWinRateSeries,
   EMPTY_STATS,
   filterWonHistory,
   formatWinDate,
+  MAX_RECENT_OUTCOMES,
   MAX_WON_HISTORY,
   normalizeStats,
   recordAbandonedGame,
@@ -163,4 +165,101 @@ test('computeStatsSummary calculates bestNoUndoTimeSeconds ignoring games that u
   assert.equal(computeStatsSummary(stats, 'all').bestNoUndoTimeSeconds, 155);
   assert.equal(computeStatsSummary(stats, 1).bestNoUndoTimeSeconds, 220);
   assert.equal(computeStatsSummary(stats, 3).bestNoUndoTimeSeconds, 155);
+});
+
+test('computeWinRateSeries builds cumulative evolution across wins and losses with draw filter and limit', () => {
+  let stats = normalizeStats(EMPTY_STATS);
+  // Chronological order: L(d1), W(d1), W(d3), L(d1)
+  stats = recordAbandonedGame(stats, 1);
+  stats = recordWonGame(stats, {
+    id: 'win-1',
+    completedAt: '2026-12-28T10:00:00.000Z',
+    drawCount: 1,
+    score: 500,
+    moves: 95,
+    elapsedSeconds: 180,
+    undoCount: 0,
+    seed: 101,
+  });
+  stats = recordWonGame(stats, {
+    id: 'win-2',
+    completedAt: '2026-12-28T11:00:00.000Z',
+    drawCount: 3,
+    score: 640,
+    moves: 112,
+    elapsedSeconds: 200,
+    undoCount: 1,
+    seed: 102,
+  });
+  stats = recordAbandonedGame(stats, 1);
+
+  assert.equal(stats.recentOutcomes.length, 4);
+
+  const allSeries = computeWinRateSeries(stats.recentOutcomes, 'all', 30);
+  assert.deepEqual(
+    allSeries.map((p) => p.winRatePercent),
+    [0, 50, 67, 50]
+  );
+  assert.deepEqual(
+    allSeries.map((p) => p.index),
+    [1, 2, 3, 4]
+  );
+
+  // Filter Draw 1 only: L, W, L -> [0, 50, 33]
+  const d1Series = computeWinRateSeries(stats.recentOutcomes, 1, 30);
+  assert.deepEqual(
+    d1Series.map((p) => p.winRatePercent),
+    [0, 50, 33]
+  );
+
+  // Limit window to last 2 games: W(d3), L(d1) -> [100, 50]
+  const capped = computeWinRateSeries(stats.recentOutcomes, 'all', 2);
+  assert.deepEqual(
+    capped.map((p) => p.winRatePercent),
+    [100, 50]
+  );
+});
+
+test('normalizeStats backfills recentOutcomes from wonHistory and caps at MAX_RECENT_OUTCOMES', () => {
+  const legacy = {
+    gamesPlayed: 2,
+    gamesWon: 2,
+    bestScore: 520,
+    bestTimeSeconds: 140,
+    currentStreak: 2,
+    bestStreak: 2,
+    wonHistory: [
+      {
+        id: 'legacy-2',
+        completedAt: '2026-12-28T12:00:00.000Z',
+        drawCount: 1 as const,
+        score: 520,
+        moves: 90,
+        elapsedSeconds: 140,
+        undoCount: 0,
+        seed: 2,
+      },
+      {
+        id: 'legacy-1',
+        completedAt: '2026-12-28T11:00:00.000Z',
+        drawCount: 3 as const,
+        score: 480,
+        moves: 100,
+        elapsedSeconds: 170,
+        undoCount: 1,
+        seed: 1,
+      },
+    ],
+  } as Parameters<typeof normalizeStats>[0];
+
+  const normalized = normalizeStats(legacy);
+  assert.equal(normalized.recentOutcomes.length, 2);
+  assert.equal(normalized.recentOutcomes[0].id, 'legacy-2');
+  assert.equal(normalized.recentOutcomes[0].won, true);
+
+  let stats = normalized;
+  for (let i = 0; i < MAX_RECENT_OUTCOMES + 5; i++) {
+    stats = recordAbandonedGame(stats, 1);
+  }
+  assert.equal(stats.recentOutcomes.length, MAX_RECENT_OUTCOMES);
 });
