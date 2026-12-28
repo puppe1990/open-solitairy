@@ -1,0 +1,6 @@
+{
+  "name": "Paciência Clássica",
+  "description": "Jogo de Paciência (Klondike) clássico para celular com tema personalizável, desfazer ilimitado, dicas inteligentes e modo canhoto.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
